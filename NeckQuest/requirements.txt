@@ -1,0 +1,13 @@
+# Server proxy + classifier (server/app.py, ml.py, emg.py)
+aiohttp>=3.9
+numpy>=1.24
+scipy>=1.11
+scikit-learn>=1.3
+joblib>=1.3
+
+# Firmware flashing (firmware/flash.sh)
+esptool>=4.7
+
+# Test runners (firmware/tests, server/tests)
+pytest>=8.0
+requests>=2.28

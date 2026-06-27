@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Interactive Demo</title>
+<meta name="description" content="Browser-only demo of NeckQuest EMG muscle-state recognition. No device or server required.">
+<link rel="stylesheet" href="assets/css/demo.css">
+</head>
+<body>
+
+<div class="topbar">
+  <span class="brand">NECKQUEST</span>
+  <span class="demo-tag">offline demo</span>
+  <nav class="nav">
+    <button class="tab active" data-panel="panel-live">Live Classify</button>
+    <button class="tab" data-panel="panel-holter">Holter Timeline</button>
+    <button class="tab" data-panel="panel-about">How it works</button>
+  </nav>
+  <a class="home-link" href="presentation.html">View presentation →</a>
+</div>
+
+<div class="wrap">
+
+  <!-- ── LIVE CLASSIFY ──────────────────────────────────────────────────── -->
+  <section class="panel active" id="panel-live">
+    <div class="page-title">Live muscle-state recognition</div>
+    <p class="hint">
+      The signal below is <strong>synthesized in your browser</strong> so you can see the
+      recognition logic without the physical sensor. The device computes a rolling
+      <strong>RMS</strong> of the left-trapezius EMG; when it crosses your personal
+      <strong>threshold</strong> the state flips from <em>relaxed</em> to <em>tense</em>.
+      Use the buttons to drive the muscle, or let it auto-cycle.
+    </p>
+
+    <div class="state relaxed" id="live-state">
+      <span class="state-dot"></span>
+      <div class="state-text">
+        <span class="state-main" id="live-main">RELAXED</span>
+        <span class="state-sub" id="live-sub">Left trapezius at rest — good posture</span>
+      </div>
+      <div class="state-acc" id="live-acc"><b>—</b>confidence</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-pri"   id="btn-relax">Relax muscle</button>
+      <button class="btn btn-tense" id="btn-tense">Flex / shrug</button>
+      <button class="btn btn-ghost" id="btn-auto">Auto-cycle</button>
+    </div>
+
+    <div class="scope-card">
+      <div class="scope-head"><span>LEFT TRAP · GPIO10</span><span>live EMG · threshold <b id="live-thr-lbl">0.220</b></span></div>
+      <canvas id="live-scope" style="height:240px"></canvas>
+      <div class="readouts">
+        <div class="ro"><span class="lbl">RMS</span><span class="val mono" id="ro-rms">0.000</span></div>
+        <div class="ro"><span class="lbl">Class</span><span class="val relax" id="ro-class">RELAX</span></div>
+        <div class="ro"><span class="lbl">Confidence</span><span class="val mono" id="ro-conf">—</span></div>
+      </div>
+    </div>
+
+    <div class="scope-head" style="margin-bottom:6px">PAST SESSIONS (sample)</div>
+    <div class="chips">
+      <span class="chip">Jun 27 · 14:54 · <b>92%</b></span>
+      <span class="chip">Jun 27 · 12:01 · <b>83%</b></span>
+      <span class="chip">Jun 27 · 11:10 · <b>96%</b></span>
+      <span class="chip">Jun 27 · 09:28 · <b>100%</b></span>
+      <span class="chip">Jun 27 · 07:36 · <b>100%</b></span>
+    </div>
+    <p class="footnote">
+      In the real product these chips are saved calibration datasets; each one trained the
+      SVM classifier (StandardScaler → RBF SVC) on your own rest/tense recordings.
+    </p>
+  </section>
+
+  <!-- ── HOLTER TIMELINE ───────────────────────────────────────────────── -->
+  <section class="panel" id="panel-holter">
+    <div class="page-title">Holter playback — recognized tension over time</div>
+    <p class="hint">
+      A <strong>synthetic workday recording</strong> reconstructed from the device's
+      on-flash Holter log. Each record is classified against the threshold and shaded
+      <span style="color:var(--tense)">red&nbsp;(tense)</span> or
+      <span style="color:var(--relax)">green&nbsp;(relaxed)</span>. Drag the threshold
+      to watch the rest/tense split recompute — exactly how the real
+      <code>/holter</code> page rebuilds its timeline.
+    </p>
+
+    <div class="slider-row">
+      <label for="holter-thr">Threshold</label>
+      <input type="range" id="holter-thr" min="0.10" max="0.40" step="0.005" value="0.22">
+      <span class="mono" id="holter-thr-val">0.220</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="lbl">Time tense</div><div class="big tense" id="h-tense">0%</div><div class="lbl mono" id="h-tense-time">—</div></div>
+      <div class="stat"><div class="lbl">Time relaxed</div><div class="big relax" id="h-relax">0%</div><div class="lbl mono" id="h-relax-time">—</div></div>
+      <div class="stat"><div class="lbl">Threshold</div><div class="big thr mono" id="h-thr">0.220</div><div class="lbl">rest vs tense</div></div>
+      <div class="stat"><div class="lbl">Records</div><div class="big mono">600</div><div class="lbl">10&nbsp;Hz log</div></div>
+    </div>
+
+    <div class="scope-card">
+      <div class="scope-head"><span>GPIO10 · RMS</span><span>shaded by recognized state</span></div>
+      <canvas id="holter-scope" style="height:300px"></canvas>
+      <div class="legend">
+        <span><i class="i-tense"></i> tense — above threshold (no rest gap)</span>
+        <span><i class="i-relax"></i> relaxed — below threshold (muscular rest)</span>
+      </div>
+    </div>
+    <p class="footnote">
+      The clinical signal NeckQuest tracks is the <em>absence of green rest gaps</em>:
+      long unbroken red stretches are the sustained low-level activity associated with
+      neck/shoulder pain in occupational-EMG research.
+    </p>
+  </section>
+
+  <!-- ── HOW IT WORKS ──────────────────────────────────────────────────── -->
+  <section class="panel" id="panel-about">
+    <div class="page-title">The EMG workflow</div>
+    <p class="hint">Four steps turn raw muscle electricity into a personal tension map.</p>
+
+    <div class="stats" style="grid-template-columns:1fr;gap:12px">
+      <div class="stat">
+        <div class="lbl">1 · Collect</div>
+        <div style="margin-top:6px;color:var(--on-var);font-size:.92rem;line-height:1.55">
+          One surface-EMG patch on the <strong>left upper trapezius</strong> feeds the
+          ESP32-S3 ADC at <strong>500&nbsp;Hz</strong>. The firmware centres, rectifies and
+          takes a rolling <strong>RMS</strong> (200&nbsp;ms window) → a clean 0–1 envelope.
+        </div>
+      </div>
+      <div class="stat">
+        <div class="lbl">2 · Calibrate &amp; train</div>
+        <div style="margin-top:6px;color:var(--on-var);font-size:.92rem;line-height:1.55">
+          You record two labelled states — <strong>rest</strong> (head tilted left, shoulder
+          dropped) and <strong>tense</strong> (shrug + head turn). The server extracts a
+          <strong>7-D feature vector</strong> (RMS, MAV, WL, ZC, SSC, MDF, MNF) and trains an
+          <strong>SVM</strong>. If accuracy is too low the calibration is discarded and you retry.
+        </div>
+      </div>
+      <div class="stat">
+        <div class="lbl">3 · Recognize live</div>
+        <div style="margin-top:6px;color:var(--on-var);font-size:.92rem;line-height:1.55">
+          The trained model (or a simple RMS threshold) labels every incoming window
+          <strong>relaxed</strong> or <strong>tense</strong> in real time — the
+          <em>Live Classify</em> tab above.
+        </div>
+      </div>
+      <div class="stat">
+        <div class="lbl">4 · Record all day (Holter)</div>
+        <div style="margin-top:6px;color:var(--on-var);font-size:.92rem;line-height:1.55">
+          The device logs a full workday to its own flash (delta-compressed). Later the
+          <em>Holter</em> tab reconstructs the session and shades every record, revealing
+          where the muscle never got a rest gap.
+        </div>
+      </div>
+    </div>
+
+    <p class="footnote">
+      This is a prevention / training / wellbeing tool — <strong>not a medical device</strong>.
+      See the project README for the full research basis and honest-scope notes.
+    </p>
+  </section>
+
+</div>
+
+<script src="assets/js/demo.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# NeckQuest: ESP32-S3-N16R8 custom partition table
+# 16 MB flash: 3 MB app0 + 3 MB app1 (OTA) + 9.9 MB LittleFS + 64 KB coredump
+#
+# IMPORTANT: subtype must be "spiffs" (not "fat") for LittleFS.begin() to work.
+# The Arduino IDE menu item "16M Flash (3MB APP/9.9MB FATFS)" uses subtype "fat"
+# and is incompatible with LittleFS; use this custom CSV instead.
+#
+# Name,   Type, SubType, Offset,   Size,     Flags
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x300000,
+app1,     app,  ota_1,   0x310000, 0x300000,
+spiffs,   data, spiffs,  0x610000, 0x9E0000,
+coredump, data, coredump,0xFF0000, 0x10000,

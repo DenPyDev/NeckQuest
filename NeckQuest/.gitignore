@@ -1,0 +1,26 @@
+# Shared repo virtualenvs (one per environment) — see scripts/venv.sh
+venv-docker/
+venv-host/
+
+# Tool cache downloaded by firmware/flash.sh — do not commit
+firmware/.tools/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Firmware build output
+/tmp/nq_build/
+
+# Firmware WiFi credentials — never commit; copy secrets.example.h → secrets.h
+firmware/neckquest_s3/secrets.h
+
+# Server runtime artifacts (trained models)
+server/classify_model.pkl
+server/saved_models/
+server/data/calibrations/*
+# Calibration session recordings created at runtime by the classify/Holter flow.
+# These are per-user data, not source — like saved_models above. Already-tracked
+# ones from earlier commits stay tracked until explicitly `git rm --cached`-ed.
+server/datasets/*.pkl

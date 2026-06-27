@@ -1,0 +1,76 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   NeckQuest shared theme — linked by every page in server/web/.
+   One palette, one reset, one nav, one topbar. Page-specific rules stay in
+   each page's own <style> block.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root{
+  --pri:#79D7D4;--sec:#B1CBF2;--ter:#EFCB8D;--qua:#C9B8FF;
+  --on-pri:#003736;--pri-c:#004F4E;--on-pri-c:#9EF2EF;
+  --err:#FFB4AB;--err-c:#93000A;--on-err-c:#FFDAD6;
+  --sur:#141218;--sur-lo:#1C1B1F;--sur-c:#211F26;--sur-hi:#2B2930;
+  --on-sur:#E6E1E5;--on-sur-v:#CAC4D0;--out:#938F99;--out-v:#49454F;
+  --ok:#4CAF50;--warn:#FF9800;--bad:#F44336;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  background:var(--sur);
+  color:var(--on-sur);
+  font-family:'Roboto',system-ui,sans-serif;
+}
+
+/* Full-height app shells (Live / Holter / Classify) opt in with class="app-shell".
+   The welcome page omits it so it can scroll. */
+body.app-shell{
+  display:flex;flex-direction:column;
+  height:100dvh;overflow:hidden;user-select:none;
+}
+
+.icon{
+  font-family:'Material Symbols Outlined';
+  font-weight:normal;font-style:normal;line-height:1;
+  display:inline-block;white-space:nowrap;-webkit-font-smoothing:antialiased;
+}
+
+/* ── Shared top navigation (identical on every page) ─────────────────────────── */
+.nav{display:flex;background:var(--sur-c);border-bottom:1px solid var(--out-v);flex-shrink:0}
+.nav a{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:9px 0;text-decoration:none;color:var(--on-sur-v);
+  font-size:.74rem;font-weight:500;letter-spacing:.05em;
+  border-bottom:2px solid transparent;transition:color .15s,border-color .15s;
+}
+.nav a:hover{color:var(--on-sur)}
+.nav a .icon{font-size:17px}
+.nav a.active{color:var(--pri);border-bottom-color:var(--pri)}
+.nav-ver{font-size:.5rem;font-family:'Roboto Mono',monospace;opacity:.55;margin-left:5px;white-space:nowrap;font-weight:400;letter-spacing:.02em}
+
+/* ── Device-offline state ─────────────────────────────────────────────────────── */
+/* Nav dims while the device is unreachable; the active link stays legible. */
+body.nq-offline .nav a{opacity:.45}
+body.nq-offline .nav a.active{opacity:.7}
+/* Full-width warning strip injected by training-shared.js right under the nav. */
+.nq-offline-banner{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px;background:var(--err-c,#5c1a1a);color:var(--on-err-c,#ffd9d6);
+  font-size:.74rem;font-weight:600;letter-spacing:.02em;
+  border-bottom:1px solid rgba(0,0,0,.3);
+}
+.nq-offline-banner .icon{font-size:18px;flex-shrink:0}
+.nq-offline-banner.hidden{display:none!important}
+/* Buttons/controls that require a live device — disabled look + no clicks when offline. */
+body.nq-offline .nq-needs-device{opacity:.4;pointer-events:none;filter:grayscale(.4);cursor:not-allowed}
+
+/* ── Shared page-title bar ────────────────────────────────────────────────────── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  height:52px;padding:0 16px;gap:12px;flex-shrink:0;
+  background:var(--sur-c);border-bottom:1px solid var(--out-v);
+}
+.title{
+  font-size:.95rem;font-weight:700;letter-spacing:.12em;color:var(--pri);
+  display:flex;align-items:center;gap:8px;
+}
+.title .icon{font-size:20px}

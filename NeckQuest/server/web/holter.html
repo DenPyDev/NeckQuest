@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Holter Playback</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/training-shared.js"></script>
+<style>
+.file-badge{font-size:.68rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}
+
+/* Load section */
+.load-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--sur-lo);border-bottom:1px solid var(--out-v);flex-shrink:0;flex-wrap:wrap}
+.btn-fill{display:inline-flex;align-items:center;gap:6px;padding:8px 16px 8px 10px;border-radius:20px;border:none;background:var(--pri);color:var(--on-pri);font-family:'Roboto',sans-serif;font-size:.82rem;font-weight:500;cursor:pointer;transition:opacity .15s}
+.btn-fill:hover{opacity:.85}
+.btn-fill:disabled{opacity:.38;cursor:not-allowed}
+.btn-fill .icon{font-size:17px}
+.btn-sec{display:inline-flex;align-items:center;gap:6px;padding:7px 16px 7px 10px;border-radius:20px;border:1px solid var(--out);background:transparent;color:var(--pri);font-family:'Roboto',sans-serif;font-size:.82rem;font-weight:500;cursor:pointer;transition:background .15s}
+.btn-sec:hover{background:rgba(121,215,212,.08)}
+.btn-sec:disabled{opacity:.38;cursor:not-allowed}
+.btn-sec .icon{font-size:17px}
+.sep{width:1px;height:24px;background:var(--out-v);flex-shrink:0}
+#status-txt{font-size:.72rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace}
+
+/* Stats row */
+.stats-row{display:flex;gap:0;border-bottom:1px solid var(--out-v);flex-shrink:0;background:var(--sur-lo);overflow-x:auto}
+.stat-item{display:flex;flex-direction:column;padding:6px 14px;border-right:1px solid var(--out-v);min-width:0;white-space:nowrap}
+.stat-lbl{font-size:.5rem;text-transform:uppercase;letter-spacing:.1em;color:var(--on-sur-v)}
+.stat-val{font-size:.82rem;font-weight:500;font-family:'Roboto Mono',monospace;color:var(--on-sur)}
+.stats-row.hidden{display:none}
+
+/* Charts area */
+#charts{flex:1;display:grid;gap:1px;background:var(--out-v);min-height:0;overflow:hidden}
+.chart-card{position:relative;background:var(--sur);min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.ch-lbl{position:absolute;top:7px;left:12px;font-size:.66rem;font-weight:700;pointer-events:none;letter-spacing:.08em;text-transform:uppercase}
+.ch-rng{position:absolute;bottom:7px;right:12px;font-size:.62rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;pointer-events:none}
+
+/* Empty state */
+#empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--on-sur-v)}
+#empty .icon{font-size:56px;color:var(--out)}
+#empty p{font-size:.88rem;text-align:center;line-height:1.6;max-width:320px}
+#empty.hidden{display:none}
+
+/* Spinner */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--out-v);border-top-color:var(--pri);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+
+/* ── Recording info strip ─────────────────────────────────────────────── */
+.rec-info{display:flex;align-items:stretch;border-bottom:1px solid var(--out-v);flex-shrink:0;background:var(--sur-c);overflow-x:auto}
+.ri-cell{display:flex;flex-direction:column;justify-content:center;padding:7px 14px;border-right:1px solid var(--out-v);min-width:0;white-space:nowrap;gap:1px}
+.ri-lbl{font-size:.5rem;text-transform:uppercase;letter-spacing:.1em;color:var(--out)}
+.ri-val{font-size:.84rem;font-weight:600;font-family:'Roboto Mono',monospace;color:var(--on-sur)}
+.ri-val.active{color:#F44336;animation:ri-blink 1.1s ease-in-out infinite}
+@keyframes ri-blink{0%,100%{opacity:1}50%{opacity:.4}}
+.ri-timer{font-size:1.05rem;font-weight:700;font-family:'Roboto Mono',monospace;letter-spacing:.06em}
+.ri-actions{display:flex;gap:6px;align-items:center;padding:6px 12px;margin-left:auto;flex-shrink:0}
+.ri-bar-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;padding:7px 14px;border-right:1px solid var(--out-v);min-width:100px}
+.ri-bar-bg{height:5px;background:var(--out-v);border-radius:3px;overflow:hidden;margin-bottom:3px}
+.ri-bar-fill{height:100%;border-radius:3px;background:var(--pri);transition:width .6s}
+.ri-bar-lbl{font-size:.54rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;white-space:nowrap}
+
+/* ── Holter training panel (shared look with Live Classify) ─────────────── */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tile-ping{0%{box-shadow:0 0 0 0 rgba(121,215,212,.5)}70%{box-shadow:0 0 0 8px rgba(121,215,212,0)}100%{box-shadow:none}}
+.training-panel{display:flex;flex-direction:column;gap:6px;padding:10px 14px 8px;background:var(--sur-lo);border-bottom:1px solid var(--out-v);flex-shrink:0}
+.training-panel.hidden{display:none!important}
+.pt-preview{position:relative;height:96px;background:var(--sur-c);border:1px solid var(--out-v);border-radius:8px;overflow:hidden}
+.pt-preview canvas{position:absolute;inset:0;width:100%;height:100%}
+.pt-phase-row{display:flex;align-items:center;gap:12px}
+.pt-phase-icon{font-size:26px;width:32px;text-align:center;flex-shrink:0;transition:color .3s}
+.pt-phase-icon.relax{color:var(--ok);animation:pulse 2s ease-in-out infinite}
+.pt-phase-icon.contract{color:var(--bad);animation:pulse 1s ease-in-out infinite}
+.pt-phase-icon.left{color:var(--warn);animation:pulse 1.2s ease-in-out infinite}
+.pt-phase-icon.right{color:var(--ter);animation:pulse 1.2s ease-in-out infinite}
+.pt-phase-icon.ready{color:var(--out)}
+.pt-text{flex:1;min-width:0}
+.pt-phase-name{font-size:.86rem;font-weight:700;font-family:'Roboto Mono',monospace;letter-spacing:.06em;transition:color .3s}
+.pt-phase-name.relax{color:var(--ok)}.pt-phase-name.contract{color:var(--bad)}
+.pt-phase-name.left{color:var(--warn)}.pt-phase-name.right{color:var(--ter)}.pt-phase-name.ready{color:var(--on-sur-v)}
+.pt-phase-desc{font-size:.66rem;color:var(--on-sur-v);margin-top:2px;line-height:1.3}
+.pt-timer{font-size:1.2rem;font-weight:700;font-family:'Roboto Mono',monospace;color:var(--pri);width:38px;text-align:right;flex-shrink:0}
+.pt-cancel-row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:4px 2px 0}
+.pt-quality{display:flex;align-items:flex-start;gap:10px;padding:8px 4px 4px}
+.pt-quality.hidden{display:none!important}
+.pt-q-dot{width:20px;height:20px;border-radius:50%;flex-shrink:0;margin-top:2px;transition:background .3s,box-shadow .3s}
+.pt-q-dot.good{background:#4CAF50;box-shadow:0 0 14px 4px rgba(76,175,80,.5)}
+.pt-q-dot.ok  {background:#FF9800;box-shadow:0 0 14px 4px rgba(255,152,0,.5)}
+.pt-q-dot.bad {background:#F44336;box-shadow:0 0 14px 4px rgba(244,67,54,.5)}
+.pt-q-body{flex:1;min-width:0}
+.pt-q-title{font-size:.78rem;font-weight:700;font-family:'Roboto Mono',monospace;letter-spacing:.05em}
+.pt-q-title.good{color:var(--ok)}.pt-q-title.ok{color:var(--warn)}.pt-q-title.bad{color:var(--bad)}
+.pt-q-rec{font-size:.66rem;color:var(--on-sur-v);margin-top:4px;line-height:1.5;white-space:pre-line}
+.pt-rms-row{display:flex;gap:10px;align-items:center;padding:0 2px}
+.pt-rms-ch{display:flex;align-items:center;gap:5px;font-size:.62rem;font-family:'Roboto Mono',monospace;color:var(--out)}
+.pt-rms-bar{width:70px;height:5px;background:var(--sur-hi);border-radius:3px;overflow:hidden;flex-shrink:0}
+.pt-rms-fill{height:100%;border-radius:3px;transition:width .12s ease;background:var(--pri)}
+.pt-footer{display:flex;align-items:center;gap:10px}
+.pt-step-lbl{font-size:.6rem;color:var(--out);font-family:'Roboto Mono',monospace;white-space:nowrap;flex-shrink:0}
+.pt-timeline-wrap{overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--out-v) transparent;padding:3px 0;flex:1}
+.pt-timeline{display:flex;gap:5px;padding:0 2px}
+.tl-tile{flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:66px;height:76px;border-radius:9px;border:2px solid transparent;background:var(--sur-hi);gap:2px;transition:border-color .2s,opacity .2s,transform .2s,background .2s;position:relative;cursor:default;padding:0 4px 6px}
+.tl-tile .tl-icon{font-size:16px;line-height:1}
+.tl-tile .tl-name{font-size:.54rem;font-weight:700;letter-spacing:.04em;line-height:1.2;text-align:center}
+.tl-tile .tl-dur{font-size:.46rem;color:var(--out);font-family:'Roboto Mono',monospace}
+.tl-bar{position:absolute;bottom:4px;left:6px;right:6px;height:3px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.tl-bar-fill{height:100%;border-radius:2px;width:0%;transition:width .1s linear}
+.tl-ready{background:rgba(255,255,255,.03)}.tl-ready .tl-icon{color:var(--out-v)}.tl-ready .tl-name{color:var(--out)}
+.tl-relax{background:rgba(76,175,80,.10)}.tl-relax .tl-icon,.tl-relax .tl-name{color:var(--ok)}
+.tl-relax .tl-bar-fill{background:var(--ok)}
+.tl-contract{background:rgba(244,67,54,.10)}.tl-contract .tl-icon,.tl-contract .tl-name{color:var(--bad)}
+.tl-contract .tl-bar-fill{background:var(--bad)}
+.tl-ready .tl-bar-fill{background:var(--out-v)}
+.tl-done{opacity:.32}.tl-done .tl-bar-fill{width:100%!important;opacity:.6}
+.tl-done::after{content:'✓';position:absolute;top:3px;right:5px;font-size:.5rem;color:var(--ok);opacity:.8}
+.tl-current{border-color:var(--pri)!important;transform:scale(1.10);z-index:1;animation:tile-ping 1.6s ease-out}
+.tl-future{opacity:.45}
+
+/* ── Classify result strip ───────────────────────────────────────────────── */
+.clas-strip{display:flex;align-items:center;gap:14px;padding:7px 14px;background:var(--sur-c);border-bottom:1px solid var(--out-v);flex-shrink:0;flex-wrap:wrap}
+.clas-strip.hidden{display:none}
+.clas-cell{display:flex;flex-direction:column}
+.clas-cell .clbl{font-size:.5rem;text-transform:uppercase;letter-spacing:.1em;color:var(--out)}
+.clas-cell .cval{font-size:.84rem;font-weight:600;font-family:'Roboto Mono',monospace;color:var(--on-sur)}
+.clas-cell .cval.tense{color:#EF9A9A}
+.clas-cell .cval.relax{color:#A5D6A7}
+</style>
+</head>
+<body class="app-shell">
+
+<!-- Nav bar -->
+<nav class="nav">
+  <a href="/"><span class="icon">home</span>Device Home</a>
+  <a href="/live"><span class="icon">sensors</span>Live</a>
+  <a href="/holter"><span class="icon">history</span>Holter</a>
+  <a href="/live-classify"><span class="icon">model_training</span>Live Classify</a>
+  <a href="/help"><span class="icon">help_outline</span>Help<span id="ver-fw" class="nav-ver"></span></a>
+</nav>
+<script>(function(){var a=[].slice.call(document.querySelectorAll('.nav a')).filter(function(x){return x.getAttribute('href')===location.pathname})[0]||document.querySelector('.nav a');if(a)a.classList.add('active');})();</script>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="title"><span class="icon">history</span>HOLTER PLAYBACK</div>
+  <span class="file-badge" id="file-badge"></span>
+</div>
+
+<!-- Load buttons -->
+<div class="load-bar">
+  <label class="btn-fill" style="cursor:pointer">
+    <span class="icon">upload_file</span>Load from computer
+    <input type="file" accept=".csv" id="inp-file" style="display:none">
+  </label>
+  <div class="sep"></div>
+  <button class="btn-sec nq-needs-device" id="btn-device">
+    <span class="icon">download</span>Load from device
+  </button>
+  <div class="sep"></div>
+  <button class="btn-sec" id="btn-save" disabled>
+    <span class="icon">save_alt</span>Save CSV
+  </button>
+  <div class="sep"></div>
+  <button class="btn-sec" id="btn-reset-zoom" disabled title="Reset zoom (double-click chart)">
+    <span class="icon">zoom_out_map</span>Reset zoom
+  </button>
+  <div class="sep"></div>
+  <button class="btn-sec" id="btn-classify-rec" disabled title="Rebuild the tense/relax timeline from the calibration session">
+    <span class="icon">model_training</span>Rebuild timeline
+  </button>
+  <div class="sep"></div>
+  <button class="btn-fill nq-needs-device" id="btn-rec" style="background:var(--sur-hi);color:var(--on-sur-v);border:1px solid var(--out-v)">
+    <span class="icon" id="btn-rec-icon">fiber_manual_record</span><span id="btn-rec-lbl">…</span>
+  </button>
+  <span id="status-txt"></span>
+</div>
+
+<!-- Recording info strip (always visible) -->
+<div class="rec-info" id="rec-info">
+  <div class="ri-cell">
+    <span class="ri-lbl">Status</span>
+    <span class="ri-val" id="ri-status">—</span>
+  </div>
+  <div class="ri-cell">
+    <span class="ri-lbl">Recording time</span>
+    <span class="ri-val ri-timer" id="ri-timer">—</span>
+  </div>
+  <div class="ri-cell">
+    <span class="ri-lbl">Records</span>
+    <span class="ri-val" id="ri-recs">—</span>
+  </div>
+  <div class="ri-bar-wrap">
+    <div class="ri-bar-bg"><div class="ri-bar-fill" id="ri-bar" style="width:0%"></div></div>
+    <span class="ri-bar-lbl" id="ri-bar-lbl">loading…</span>
+  </div>
+  <div class="ri-cell">
+    <span class="ri-lbl">Remaining</span>
+    <span class="ri-val" id="ri-remaining">—</span>
+  </div>
+  <div class="ri-actions">
+    <button class="btn-fill nq-needs-device" id="btn-dl-now" style="font-size:.76rem;padding:7px 14px 7px 9px">
+      <span class="icon" style="font-size:15px">download</span><span id="btn-dl-now-lbl">Download CSV</span>
+    </button>
+    <button class="btn-sec nq-needs-device" id="btn-clear-dev" style="color:#CF6679;border-color:#CF6679;font-size:.76rem;padding:6px 14px 6px 9px">
+      <span class="icon" style="font-size:15px">delete_sweep</span>Clear all
+    </button>
+  </div>
+</div>
+
+<!-- Classify result strip (shown after Classify button) -->
+<div class="clas-strip hidden" id="clas-strip">
+  <span class="icon" style="color:var(--pri);font-size:18px;flex-shrink:0">model_training</span>
+  <div class="clas-cell"><span class="clbl">Tense</span><span class="cval tense" id="clas-tense">—</span></div>
+  <div class="clas-cell"><span class="clbl">Relax</span><span class="cval relax" id="clas-relax">—</span></div>
+  <div class="clas-cell"><span class="clbl">Threshold</span><span class="cval" id="clas-thr">—</span></div>
+  <span style="color:var(--on-sur-v);font-size:.68rem" id="clas-note"></span>
+</div>
+
+<!-- Calibration training panel (shared workflow with Live Classify) -->
+<div class="training-panel hidden" id="panel-training">
+  <div class="pt-phase-row">
+    <span class="icon pt-phase-icon ready" id="pt-icon">model_training</span>
+    <div class="pt-text">
+      <div class="pt-phase-name ready" id="pt-name">CALIBRATION SESSION</div>
+      <div class="pt-phase-desc" id="pt-desc">We will record a short calibration first. Holter recording starts only after it passes.</div>
+    </div>
+    <span class="pt-timer" id="pt-timer">—</span>
+  </div>
+  <div class="pt-preview"><canvas id="pt-preview-canvas"></canvas></div>
+  <div class="pt-rms-row">
+    <div class="pt-rms-ch">LEFT TRAP <div class="pt-rms-bar"><div class="pt-rms-fill" id="rms-bar-L" style="width:0%"></div></div></div>
+    <span class="pt-step-lbl" id="pt-progress">preparing…</span>
+  </div>
+  <div class="pt-footer">
+    <div class="pt-timeline-wrap"><div class="pt-timeline" id="pt-timeline"></div></div>
+  </div>
+  <!-- Quality result (hidden until training finishes) -->
+  <div class="pt-quality hidden" id="pt-quality">
+    <div class="pt-q-dot" id="pt-q-dot"></div>
+    <div class="pt-q-body">
+      <div class="pt-q-title" id="pt-q-title"></div>
+      <div class="pt-q-rec" id="pt-q-rec"></div>
+    </div>
+  </div>
+  <div class="pt-cancel-row">
+    <button class="btn-sec" id="hcal-cancel" style="color:#CF6679;border-color:#CF6679"><span class="icon">close</span>Cancel</button>
+    <button class="btn-sec hidden" id="hcal-retry"><span class="icon">replay</span>Retry calibration</button>
+    <button class="btn-fill hidden" id="hcal-start-rec"><span class="icon">check</span>Start Recording</button>
+  </div>
+</div>
+
+<!-- Stats (hidden until data loaded) -->
+<div class="stats-row hidden" id="stats-row">
+  <div class="stat-item"><span class="stat-lbl">Duration</span><span class="stat-val" id="st-dur">—</span></div>
+  <div class="stat-item"><span class="stat-lbl">Records</span><span class="stat-val" id="st-recs">—</span></div>
+  <div class="stat-item"><span class="stat-lbl">Rate</span><span class="stat-val" id="st-rate">—</span></div>
+  <div class="stat-item"><span class="stat-lbl">Channels</span><span class="stat-val" id="st-ch">—</span></div>
+  <div class="stat-item"><span class="stat-lbl">Start time</span><span class="stat-val" id="st-time">—</span></div>
+  <div class="stat-item" id="st-tense-item" style="display:none"><span class="stat-lbl">Time tense</span><span class="stat-val" id="st-tense" style="color:#EF9A9A">—</span></div>
+  <div class="stat-item" id="st-relax-item" style="display:none"><span class="stat-lbl">Time relaxed</span><span class="stat-val" id="st-relax" style="color:#A5D6A7">—</span></div>
+</div>
+
+<!-- Charts (filled dynamically) -->
+<div id="charts" style="display:none"></div>
+
+<!-- Empty state -->
+<div id="empty">
+  <span class="icon">ssid_chart</span>
+  <p>Load a CSV file from your computer<br>or download it from the connected device.<br><br>The tense/relax timeline is built automatically<br>from the calibration recorded at the start.</p>
+</div>
+
+<script>
+(() => {
+  const colors = ['--pri','--sec','--ter','--qua'];
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  const inpFile      = document.getElementById('inp-file');
+  const btnDevice    = document.getElementById('btn-device');
+  const btnSave      = document.getElementById('btn-save');
+  const btnResetZoom = document.getElementById('btn-reset-zoom');
+  const statusTxt    = document.getElementById('status-txt');
+  const fileBadge    = document.getElementById('file-badge');
+  const statsRow     = document.getElementById('stats-row');
+  const chartsEl     = document.getElementById('charts');
+  const emptyEl      = document.getElementById('empty');
+
+  let currentData = null;
+  let _holterLabels = null;   // per-record 'relax'|'contract'|null after classification
+  let _hcalThreshold = null;  // rms_threshold from last calibration
+
+  // ── Zoom / pan state ───────────────────────────────────────────────────────
+  const YAXIS_W = 50, TAXIS_H = 22;
+  let viewLo = 0, viewHi = 1;   // visible fraction of full data range
+  let renderPairs = [];          // [{canvas, ch}] rebuilt on each renderData call
+  let _drag = null;              // {x, lo, hi, plotW} during mouse-drag pan
+
+  // ── Gap detection: inserts NaN where millis jump > 5× median interval ─────
+  function markGaps(rms, millis) {
+    if (millis.length < 2) return rms;
+    const intervals = [];
+    for (let i = 1; i < millis.length; i++) intervals.push(millis[i] - millis[i - 1]);
+    intervals.sort((a, b) => a - b);
+    const median = intervals[Math.floor(intervals.length / 2)] || 1;
+    const threshold = median * 5;
+    const out = rms.slice();
+    for (let i = 1; i < out.length; i++) {
+      if (millis[i] - millis[i - 1] > threshold) out[i] = NaN;
+    }
+    return out;
+  }
+
+  // ── Flat-line detection: marks long constant-value runs as NaN ────────────
+  function markFlats(rms, eps = 5e-4, minLen = 50) {
+    const out = rms.slice();
+    let i = 0;
+    while (i < out.length) {
+      if (isNaN(out[i])) { i++; continue; }
+      const base = out[i];
+      let j = i + 1;
+      while (j < out.length && !isNaN(out[j]) && Math.abs(out[j] - base) <= eps) j++;
+      if (j - i >= minLen) { for (let k = i; k < j; k++) out[k] = NaN; }
+      i = j;
+    }
+    return out;
+  }
+
+  // ── Axis helpers ───────────────────────────────────────────────────────────
+  function niceNum(range, round) {
+    if (range <= 0) return 1;
+    const exp = Math.floor(Math.log10(range));
+    const f   = range / Math.pow(10, exp);
+    let nf;
+    if (round) {
+      if (f < 1.5) nf = 1; else if (f < 3) nf = 2; else if (f < 7) nf = 5; else nf = 10;
+    } else {
+      if (f <= 1) nf = 1; else if (f <= 2) nf = 2; else if (f <= 5) nf = 5; else nf = 10;
+    }
+    return nf * Math.pow(10, exp);
+  }
+
+  function niceTicks(lo, hi, maxTicks = 5) {
+    const range = hi - lo;
+    if (range <= 0) return [lo];
+    const step  = niceNum(range / maxTicks, true);
+    const ticks = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6;
+         v = parseFloat((v + step).toPrecision(12))) ticks.push(v);
+    return ticks;
+  }
+
+  function fmtWallTime(unixSec) {
+    const d = new Date(unixSec * 1000);
+    return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+  }
+
+  function fmtElapsed(ms) {
+    const s = ms / 1000;
+    if (s >= 3600) return `${Math.floor(s/3600)}h${String(Math.floor((s%3600)/60)).padStart(2,'0')}m`;
+    if (s >= 60)   return `${Math.floor(s/60)}m${String(Math.floor(s%60)).padStart(2,'0')}s`;
+    return `${s.toFixed(1)}s`;
+  }
+
+  // ── Redraw all channels (called on zoom/pan/resize) ────────────────────────
+  function redrawAll() {
+    for (const { canvas, ch } of renderPairs) {
+      const r = canvas.parentElement.getBoundingClientRect();
+      canvas.width  = Math.max(1, Math.round(r.width));
+      canvas.height = Math.max(1, Math.round(r.height));
+      drawChannel(canvas, ch);
+    }
+  }
+
+  // ── CSV parser ─────────────────────────────────────────────────────────────
+  function parseCSV(text) {
+    const lines = text.trim().split('\n');
+    if (lines.length < 2) return null;
+    const header = lines[0].split(',').map(s => s.trim());
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      const vals = lines[i].split(',');
+      if (vals.length < header.length) continue;
+      const row = {};
+      for (let j = 0; j < header.length; j++) row[header[j]] = vals[j]?.trim();
+      rows.push(row);
+    }
+    if (!rows.length) return null;
+    const slots = [];
+    for (let s = 0; s < 4; s++) {
+      const gpioKey = `gpio${s}`, rmsKey = `rms${s}`;
+      if (header.includes(gpioKey) && header.includes(rmsKey)) {
+        const gpioVal = Number(rows[0][gpioKey]);
+        if (gpioVal > 0) slots.push({ slot: s, gpio: gpioVal, name: `GPIO${gpioVal}`, rmsKey });
+      }
+    }
+    if (!slots.length) return null;
+    const millis     = rows.map(r => Number(r.millis_ms || 0));
+    const unix       = rows.map(r => Number(r.unix_sec  || 0));
+    const duration_s = (millis[millis.length - 1] - millis[0]) / 1000;
+    const rate_hz    = rows.length / Math.max(1, duration_s);
+    const start_unix = unix.find(u => u > 0) || 0;
+    const channels   = slots.map(s => ({
+      name: s.name, slot: s.slot, color: colors[s.slot] || '--pri',
+      rms:  markFlats(markGaps(rows.map(r => Number(r[s.rmsKey] || 0)), millis)),
+    }));
+    return { rows, millis, duration_s, rate_hz, start_unix, channels, record_count: rows.length };
+  }
+
+  // ── JSON records → same shape as parseCSV ─────────────────────────────────
+  function rowsToData(rows) {
+    if (!rows.length) return null;
+    const slots = [];
+    for (let s = 0; s < 4; s++) {
+      if (rows[0].gpio[s] > 0) slots.push({ slot: s, gpio: rows[0].gpio[s] });
+    }
+    if (!slots.length) return null;
+    const millis     = rows.map(r => r.ms);
+    const unix       = rows.map(r => r.unix);
+    const duration_s = (millis[millis.length - 1] - millis[0]) / 1000;
+    const rate_hz    = rows.length / Math.max(1, duration_s);
+    const start_unix = unix.find(u => u > 0) || 0;
+    const channels   = slots.map(s => ({
+      name: `GPIO${s.gpio}`, slot: s.slot, color: colors[s.slot] || '--pri',
+      rms:  markFlats(markGaps(rows.map(r => r.rms[s.slot] || 0), millis)),
+    }));
+    return { rows, millis, duration_s, rate_hz, start_unix, channels, record_count: rows.length };
+  }
+
+  // ── Save loaded data as CSV ────────────────────────────────────────────────
+  function dataToCSV(data) {
+    const lines = ['millis_ms,unix_sec,count,gpio0,rms0,gpio1,rms1,gpio2,rms2,gpio3,rms3'];
+    for (const r of data.rows) {
+      if (Array.isArray(r.gpio)) {
+        const cnt = r.gpio.filter(g => g > 0).length;
+        lines.push(`${r.ms},${r.unix},${cnt},${r.gpio[0]},${r.rms[0].toFixed(4)},${r.gpio[1]},${r.rms[1].toFixed(4)},${r.gpio[2]},${r.rms[2].toFixed(4)},${r.gpio[3]},${r.rms[3].toFixed(4)}`);
+      } else {
+        lines.push(`${r.millis_ms},${r.unix_sec},${r.count},${r.gpio0},${r.rms0},${r.gpio1},${r.rms1},${r.gpio2},${r.rms2},${r.gpio3},${r.rms3}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  btnSave.addEventListener('click', () => {
+    if (!currentData) return;
+    const blob = new Blob([dataToCSV(currentData)], {type: 'text/csv'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = 'neckquest_adc.csv'; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  btnResetZoom.addEventListener('click', () => {
+    viewLo = 0; viewHi = 1;
+    redrawAll();
+  });
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  function renderData(data, label) {
+    currentData = data;
+    _holterLabels = null;
+    document.getElementById('clas-strip').classList.add('hidden');
+    document.getElementById('st-tense-item').style.display = 'none';
+    document.getElementById('st-relax-item').style.display = 'none';
+    viewLo = 0; viewHi = 1;
+    btnSave.disabled = false;
+    btnResetZoom.disabled = false;
+    document.getElementById('btn-classify-rec').disabled = false;
+    fileBadge.textContent = label;
+    chartsEl.style.cursor = 'grab';
+
+    function fmtDur(s) {
+      s = Math.round(s);
+      const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+      return h > 0 ? `${h}h ${m}m` : `${m}m ${sec}s`;
+    }
+    function fmtTime(u) {
+      if (!u) return '—';
+      return new Date(u*1000).toISOString().replace('T',' ').slice(0,19)+' UTC';
+    }
+    document.getElementById('st-dur').textContent  = fmtDur(data.duration_s);
+    document.getElementById('st-recs').textContent = data.record_count.toLocaleString();
+    document.getElementById('st-rate').textContent = data.rate_hz.toFixed(1)+' Hz';
+    document.getElementById('st-ch').textContent   = data.channels.map(c=>c.name).join(' · ');
+    document.getElementById('st-time').textContent = fmtTime(data.start_unix);
+    statsRow.classList.remove('hidden');
+
+    chartsEl.innerHTML = '';
+    chartsEl.style.gridTemplateRows = `repeat(${data.channels.length}, 1fr)`;
+    chartsEl.style.display = 'grid';
+    emptyEl.classList.add('hidden');
+    renderPairs = [];
+
+    for (const ch of data.channels) {
+      const card   = document.createElement('div');
+      card.className = 'chart-card';
+      const canvas = document.createElement('canvas');
+      const lbl    = document.createElement('span');
+      lbl.className = 'ch-lbl';
+      lbl.style.color = `var(${ch.color})`;
+      lbl.textContent = ch.name;
+      const rng = document.createElement('span');
+      rng.className = 'ch-rng';
+      let rMin = Infinity, rMax = -Infinity;
+      for (const v of ch.rms) { if (!isNaN(v)) { rMin = Math.min(rMin, v); rMax = Math.max(rMax, v); } }
+      rng.textContent = isFinite(rMax) ? `rms ${rMin.toFixed(4)}–${rMax.toFixed(4)}` : 'no signal';
+      card.append(canvas, lbl, rng);
+      chartsEl.appendChild(card);
+      renderPairs.push({ canvas, ch });
+    }
+
+    requestAnimationFrame(redrawAll);
+
+    // Automatically build the tense/relax timeline from the calibration session.
+    autoClassifyHolter();
+  }
+
+  // ── Draw one channel (with Y axis, X time axis, zoom/pan) ─────────────────
+  function drawChannel(canvas, ch) {
+    const ctx  = canvas.getContext('2d');
+    const W    = canvas.width, H = canvas.height;
+    const plotX = YAXIS_W;
+    const plotW = Math.max(1, W - YAXIS_W);
+    const plotH = Math.max(1, H - TAXIS_H);
+
+    ctx.clearRect(0, 0, W, H);
+
+    const rms = ch.rms;
+    const N   = rms.length;
+    if (!N || !currentData) return;
+
+    const millis     = currentData.millis;
+    const startUnix  = currentData.start_unix;
+    const hasRealTime = startUnix > 1e9;
+
+    // Visible sample range
+    const iLo  = Math.max(0, Math.floor(viewLo * N));
+    const iHi  = Math.min(N - 1, Math.max(iLo + 1, Math.ceil(viewHi * N) - 1));
+    const visN  = iHi - iLo + 1;
+
+    // Y auto-scale from visible data
+    let yMin = Infinity, yMax = -Infinity;
+    for (let i = iLo; i <= iHi; i++) {
+      if (!isNaN(rms[i])) { yMin = Math.min(yMin, rms[i]); yMax = Math.max(yMax, rms[i]); }
+    }
+    if (!isFinite(yMin)) { yMin = 0; yMax = 0.01; }
+    if (yMax <= yMin)     { yMax = yMin + 1e-5; }
+    const yRange = yMax - yMin;
+    const yLo    = Math.max(0, yMin - yRange * 0.08);
+    const yHi    = yMax + yRange * 0.12;
+    const mapY   = v => plotH * (1 - (v - yLo) / (yHi - yLo));
+
+    // ── Y axis ────────────────────────────────────────────────────────────────
+    ctx.save();
+    ctx.font = `9px 'Roboto Mono', monospace`;
+    const yTicks = niceTicks(yLo, yHi, 4);
+    for (const tv of yTicks) {
+      const ty = Math.round(mapY(tv));
+      if (ty < 0 || ty > plotH) continue;
+      ctx.globalAlpha = 0.15;
+      ctx.strokeStyle = css('--out');
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.moveTo(plotX, ty); ctx.lineTo(W, ty); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = css('--on-sur-v');
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      const dec = tv < 0.001 ? 4 : tv < 0.01 ? 3 : 2;
+      ctx.fillText(tv.toFixed(dec), plotX - 4, ty);
+    }
+    // axis line
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = css('--out');
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(plotX, 0); ctx.lineTo(plotX, plotH); ctx.stroke();
+    // rotated "RMS" label
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = css('--on-sur-v');
+    ctx.save();
+    ctx.translate(9, plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = `bold 8px 'Roboto Mono', monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('RMS', 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    // ── X time axis ───────────────────────────────────────────────────────────
+    ctx.save();
+    ctx.font = `9px 'Roboto Mono', monospace`;
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = css('--out');
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(plotX, plotH); ctx.lineTo(W, plotH); ctx.stroke();
+
+    const t0 = millis[iLo] || 0;
+    const t1 = millis[Math.min(millis.length - 1, iHi)] || 0;
+    const tRange   = t1 - t0;
+    const tOrigin  = millis[0] || 0;
+
+    if (tRange > 0) {
+      const numTX  = Math.max(2, Math.floor(plotW / 76));
+      const tStep  = niceNum(tRange / numTX, true);
+      const tStart = Math.ceil(t0 / tStep) * tStep;
+      for (let t = tStart; t <= t1 + tStep * 1e-6;
+           t = parseFloat((t + tStep).toPrecision(14))) {
+        const tx = Math.round(plotX + (t - t0) / tRange * plotW);
+        if (tx < plotX || tx > plotX + plotW) continue;
+        ctx.globalAlpha = 0.12;
+        ctx.strokeStyle = css('--out');
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, plotH); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = css('--on-sur-v');
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        const lbl = hasRealTime
+          ? fmtWallTime(startUnix + (t - tOrigin) / 1000)
+          : fmtElapsed(t - tOrigin);
+        ctx.fillText(lbl, tx, plotH + 4);
+      }
+    }
+    ctx.restore();
+
+    // ── Signal clipped to plot area ───────────────────────────────────────────
+    ctx.save();
+    ctx.beginPath(); ctx.rect(plotX, 0, plotW, plotH); ctx.clip();
+
+    // Classification bands (drawn before signal so signal overlays)
+    if (_holterLabels && _holterLabels.length === rms.length) {
+      for (let px = 0; px < plotW; px++) {
+        const s0 = iLo + Math.floor(px * visN / plotW);
+        const s1 = Math.min(N - 1, iLo + Math.floor((px + 1) * visN / plotW));
+        let lbl = null;
+        for (let k = s0; k <= s1; k++) {
+          if (_holterLabels[k]) { lbl = _holterLabels[k]; break; }
+        }
+        if (!lbl) continue;
+        ctx.fillStyle = lbl === 'contract' ? 'rgba(239,83,80,0.22)'
+                      : lbl === 'relax'    ? 'rgba(102,187,106,0.16)'
+                      : 'rgba(176,190,197,0.14)';   // 'ready' = waiting/resting
+        ctx.fillRect(plotX + px, 0, 1, plotH);
+      }
+    }
+
+    const color = css(ch.color);
+    const cols  = [];
+    for (let px = 0; px < plotW; px++) {
+      const s0 = iLo + Math.floor(px * visN / plotW);
+      const s1 = Math.min(N - 1, iLo + Math.floor((px + 1) * visN / plotW));
+      let v = 0, isGap = false;
+      for (let k = s0; k <= s1; k++) {
+        if (isNaN(rms[k])) { isGap = true; break; }
+        v = Math.max(v, rms[k]);
+      }
+      cols.push({ x: plotX + px, y: isGap ? NaN : mapY(v), gap: isGap });
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    let seg = [];
+    const flushSeg = () => {
+      if (seg.length < 2) { seg = []; return; }
+      ctx.beginPath();
+      seg.forEach(({ x, y }, i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.beginPath();
+      seg.forEach(({ x, y }, i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.lineTo(seg[seg.length - 1].x, plotH);
+      ctx.lineTo(seg[0].x, plotH);
+      ctx.closePath();
+      ctx.fillStyle = color + '1a';
+      ctx.fill();
+      seg = [];
+    };
+    for (const c of cols) {
+      if (c.gap) flushSeg(); else seg.push(c);
+    }
+    flushSeg();
+
+    // Gap markers
+    let inGap = false;
+    for (let px = 0; px < cols.length; px++) {
+      const entering = cols[px].gap && !inGap;
+      inGap = cols[px].gap;
+      if (!entering) continue;
+      let gEnd = px;
+      while (gEnd < cols.length && cols[gEnd].gap) gEnd++;
+      const gW = Math.max(gEnd - px, 2);
+      const cx = cols[px].x + gW / 2;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(cols[px].x, 0, gW, plotH);
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = 'rgba(255,255,255,0.80)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(cols[px].x, 0); ctx.lineTo(cols[px].x, plotH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      const LW = 28, LH = 13, LY = 6;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(cx - LW / 2, LY, LW, LH);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = `bold 8px 'Roboto Mono', monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('GAP', cx, LY + LH / 2);
+      ctx.restore();
+      px = gEnd - 1;
+    }
+
+    ctx.restore();  // pop clip
+  }
+
+  // ── One-time zoom / pan listeners ─────────────────────────────────────────
+  chartsEl.addEventListener('wheel', e => {
+    if (!renderPairs.length) return;
+    e.preventDefault();
+    const factor  = e.deltaY > 0 ? 1.3 : 0.77;
+    const rect    = chartsEl.getBoundingClientRect();
+    const frac    = Math.max(0, Math.min(1, (e.clientX - rect.left - YAXIS_W) / Math.max(1, rect.width - YAXIS_W)));
+    const range   = viewHi - viewLo;
+    const newRange = Math.max(0.005, Math.min(1, range * factor));
+    const center  = viewLo + frac * range;
+    viewLo = Math.max(0, center - frac * newRange);
+    viewHi = Math.min(1, viewLo + newRange);
+    if (viewHi - viewLo < 0.005) viewHi = Math.min(1, viewLo + 0.005);
+    redrawAll();
+  }, { passive: false });
+
+  chartsEl.addEventListener('mousedown', e => {
+    if (!renderPairs.length) return;
+    chartsEl.style.cursor = 'grabbing';
+    const rect = chartsEl.getBoundingClientRect();
+    _drag = { x: e.clientX, lo: viewLo, hi: viewHi, plotW: Math.max(1, rect.width - YAXIS_W) };
+  });
+  window.addEventListener('mousemove', e => {
+    if (!_drag) return;
+    const dFrac = (e.clientX - _drag.x) / _drag.plotW;
+    const range = _drag.hi - _drag.lo;
+    let lo = _drag.lo - dFrac * range;
+    let hi = _drag.hi - dFrac * range;
+    if (lo < 0) { hi -= lo; lo = 0; }
+    if (hi > 1) { lo -= hi - 1; hi = 1; }
+    viewLo = Math.max(0, lo);
+    viewHi = Math.min(1, hi);
+    redrawAll();
+  });
+  window.addEventListener('mouseup', () => {
+    if (_drag) { _drag = null; chartsEl.style.cursor = renderPairs.length ? 'grab' : 'default'; }
+  });
+  chartsEl.addEventListener('dblclick', () => {
+    viewLo = 0; viewHi = 1;
+    redrawAll();
+  });
+
+  window.addEventListener('resize', redrawAll);
+
+  // ── Load from file input ───────────────────────────────────────────────────
+  inpFile.addEventListener('change', () => {
+    const file = inpFile.files[0];
+    if (!file) return;
+    statusTxt.innerHTML = '<span class="spin"></span> parsing…';
+    const reader = new FileReader();
+    reader.onload = e => {
+      const data = parseCSV(e.target.result);
+      if (!data) { statusTxt.textContent = 'Could not parse CSV — wrong format?'; return; }
+      statusTxt.textContent = '';
+      renderData(data, file.name);
+    };
+    reader.readAsText(file);
+    inpFile.value = '';
+  });
+
+  // ── Recording control + info strip ────────────────────────────────────────
+  const btnRec     = document.getElementById('btn-rec');
+  const btnRecIcon = document.getElementById('btn-rec-icon');
+  const btnRecLbl  = document.getElementById('btn-rec-lbl');
+  let _recording    = false;
+  let _recStartedAt = null;
+  let _prevRec      = false;
+  let _timerIv      = null;
+
+  function fmtBytes(b) {
+    if (b >= 1_048_576) return (b / 1_048_576).toFixed(1) + ' MB';
+    if (b >= 1024)      return (b / 1024).toFixed(0) + ' KB';
+    return b + ' B';
+  }
+  function fmtDurMs(ms) {
+    const s  = Math.floor(ms / 1000);
+    const h  = Math.floor(s / 3600);
+    const m  = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+    return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+  }
+
+  function tickTimer() {
+    if (_recStartedAt && _recording) {
+      document.getElementById('ri-timer').textContent = fmtDurMs(Date.now() - _recStartedAt);
+    }
+  }
+
+  function applyRecState(rec) {
+    _recording = rec;
+    if (rec) {
+      btnRec.style.background = 'var(--err-c)';
+      btnRec.style.color      = 'var(--on-err-c)';
+      btnRec.style.border     = 'none';
+      btnRecIcon.textContent  = 'stop';
+      btnRecLbl.textContent   = 'Stop Recording';
+    } else {
+      btnRec.style.background = 'var(--sur-hi)';
+      btnRec.style.color      = 'var(--on-sur-v)';
+      btnRec.style.border     = '1px solid var(--out-v)';
+      btnRecIcon.textContent  = 'fiber_manual_record';
+      btnRecLbl.textContent   = 'Start Recording';
+    }
+  }
+
+  async function refreshStatus() {
+    try {
+      const d = await fetch('/status').then(r => r.json());
+      const rec = !!d.recording;
+
+      // Track recording start for timer
+      if (rec && !_prevRec) {
+        _recStartedAt = Date.now();
+        if (!_timerIv) _timerIv = setInterval(tickTimer, 500);
+      }
+      if (!rec) {
+        if (_timerIv) { clearInterval(_timerIv); _timerIv = null; }
+        if (!_prevRec) document.getElementById('ri-timer').textContent = '—';
+      }
+      _prevRec = rec;
+      applyRecState(rec);
+
+      // Status cell
+      const riStatus = document.getElementById('ri-status');
+      riStatus.textContent = rec ? '● REC' : 'IDLE';
+      riStatus.className   = 'ri-val' + (rec ? ' active' : '');
+      if (!rec) document.getElementById('ri-timer').textContent = '—';
+
+      // Records
+      document.getElementById('ri-recs').textContent =
+        (d.record_count || 0).toLocaleString();
+
+      // Storage from /files
+      try {
+        const f = await fetch('/files').then(r => r.json());
+        const used  = f.used_bytes  || 0;
+        const total = f.total_bytes || 1;
+        const free  = f.free_bytes  || d.free_bytes || 0;
+        const pct   = Math.min(100, Math.round(used / total * 100));
+        document.getElementById('ri-bar').style.width = pct + '%';
+        document.getElementById('ri-bar-lbl').textContent =
+          fmtBytes(used) + ' / ' + fmtBytes(total) + '  (' + pct + '%)';
+
+        // Remaining estimate: ~6 B/record, 10 rec/s = 60 B/s
+        const remSec = Math.floor(free / 60);
+        const rh = Math.floor(remSec / 3600), rm = Math.floor((remSec % 3600) / 60);
+        document.getElementById('ri-remaining').textContent =
+          rh > 0 ? `≈ ${rh}h ${rm}m` : `≈ ${rm}m`;
+      } catch (_) {}
+    } catch (_) {
+      document.getElementById('ri-status').textContent = 'offline';
+    }
+  }
+
+  refreshStatus();
+  setInterval(refreshStatus, 3000);
+
+  async function doStartRecording() {
+    applyRecState(true);
+    _recStartedAt = Date.now();
+    if (!_timerIv) _timerIv = setInterval(tickTimer, 500);
+    try {
+      await fetch('/cmd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd: 'start' }),
+      });
+    } catch (_) { refreshStatus(); }
+  }
+
+  async function doStopRecording() {
+    applyRecState(false);
+    if (_timerIv) { clearInterval(_timerIv); _timerIv = null; }
+    document.getElementById('ri-timer').textContent = '—';
+    try {
+      await fetch('/cmd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd: 'stop' }),
+      });
+    } catch (_) { refreshStatus(); }
+  }
+
+  btnRec.addEventListener('click', async () => {
+    if (_recording) {
+      await doStopRecording();
+    } else {
+      if (!NQ.device.requireOnline()) return;
+      openHcalOverlay();
+    }
+  });
+
+  // ── Download CSV from device ───────────────────────────────────────────────
+  document.getElementById('btn-dl-now').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-dl-now');
+    const lbl = document.getElementById('btn-dl-now-lbl');
+    btn.disabled = true;
+    const orig = lbl.textContent;
+    try {
+      const PAGE = 500;
+      let offset = 0, total = null;
+      const allRows = [];
+      while (true) {
+        const resp = await fetch(`/session/records?offset=${offset}&count=${PAGE}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const j = await resp.json();
+        if (total === null) total = j.total;
+        if (!j.rows || !j.rows.length) break;
+        allRows.push(...j.rows);
+        offset += j.rows.length;
+        lbl.textContent = allRows.length + ' / ' + total + '…';
+        if (offset >= total) break;
+      }
+      if (!allRows.length) throw new Error('No records on device');
+      const data = rowsToData(allRows);
+      if (!data) throw new Error('Could not parse records');
+      const csv  = dataToCSV(data);
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = 'neckquest_adc.csv'; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert('Download failed: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      lbl.textContent = orig;
+    }
+  });
+
+  // ── Clear all data on device ───────────────────────────────────────────────
+  document.getElementById('btn-clear-dev').addEventListener('click', async () => {
+    if (!confirm('Delete ALL stored records on the device? This cannot be undone.')) return;
+    try {
+      const r = await fetch('/files', { method: 'DELETE' });
+      const d = await r.json();
+      if (d.ok) {
+        const n = d.deleted_files || 0;
+        document.getElementById('ri-recs').textContent = '0';
+        await refreshStatus();
+        alert(`Deleted ${n} file${n !== 1 ? 's' : ''}.`);
+      } else {
+        alert('Delete failed: ' + (d.error || 'unknown error'));
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+    }
+  });
+
+  // ── Holter calibration ────────────────────────────────────────────────────
+  // Calibration runs FIRST, while the device is NOT recording. We train on it only
+  // to confirm signal quality (the classifier itself is not saved — see runHcal →
+  // /classify/train save:false). Holter recording starts ONLY after calibration
+  // reaches acceptable quality (good/ok); on a poor result the calibration dataset
+  // is deleted and the user retries. This guarantees no uncalibrated recordings.
+  const HCAL_INTRO_MS = 2500;
+  // [typeKey, labelL, dur_ms, displayName, shortName, icon, desc]
+  // typeKey drives tile/colour; labelL is the calibration label sent to the server
+  // ('transition' phases are excluded from training windows server-side).
+  const HCAL_PHASES = [
+    ['ready',    'transition', 3000,  'GET READY',         'PREP',  'self_improvement', 'Calibration starting — sit naturally, sensor warming up. Nothing to hold yet.'],
+    ['relax',    'relax',      10000, 'RELAX — HEAD LEFT', 'RELAX', 'arrow_downward',   'Tilt head gently to the LEFT (ear toward left shoulder) and hold still.'],
+    ['ready',    'transition', 3000,  'BREAK',             'BREAK', 'self_improvement', 'Return head to neutral. Prepare to shrug your left shoulder.'],
+    ['contract', 'contract',   8000,  'SHRUG LEFT',        'SHRUG', 'arrow_upward',     'Shrug LEFT shoulder up toward your left ear and hold firmly.'],
+    ['ready',    'transition', 2000,  'BREAK',             'BREAK', 'self_improvement', 'Relax shoulder and return to neutral. One more relax coming.'],
+    ['relax',    'relax',      10000, 'RELAX — HEAD LEFT', 'RELAX', 'arrow_downward',   'Head to the LEFT again, hold steady and breathe out slowly.'],
+    ['ready',    'transition', 2000,  'BREAK',             'BREAK', 'self_improvement', 'Return to neutral. Final shrug coming up.'],
+    ['contract', 'contract',   8000,  'SHRUG LEFT',        'SHRUG', 'arrow_upward',     'Final shrug — left shoulder up, hold firmly until the timer ends.'],
+  ];
+  const TYPE_CLS = { ready:'ready', relax:'relax', contract:'contract' };
+
+  let _hcalAbort = false;
+  let _hcalDatasetName = null;   // dataset saved by the latest calibration attempt
+  let _hcalAccepted    = false;  // true once the user accepts and recording starts
+
+  function _hcalSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // Delete the calibration dataset from the latest attempt (poor signal / cancel /
+  // retry) so it can never be picked up as the timeline source for a later recording.
+  async function _discardHcalDataset() {
+    if (!_hcalDatasetName) return;
+    const name = _hcalDatasetName;
+    _hcalDatasetName = null;
+    try { await fetch('/classify/datasets/' + encodeURIComponent(name), { method: 'DELETE' }); }
+    catch (_) {}
+  }
+
+  // ── live signal preview (shared with Live Classify, fed from /ws) ─────────
+  const _preview = NQ.LivePreview(
+    document.getElementById('pt-preview-canvas'),
+    { rmsBarEl: document.getElementById('rms-bar-L') }
+  );
+  function _startRmsPoll() { _preview.start(); }
+  function _stopRmsPoll()  { _preview.stop(); }
+
+  // ── tile timeline ────────────────────────────────────────────────────────
+  let _tileEls = [], _tileFills = [];
+
+  function buildTimeline() {
+    const tl = document.getElementById('pt-timeline');
+    tl.innerHTML = ''; _tileEls = []; _tileFills = [];
+    HCAL_PHASES.forEach(([typeKey,, dur,, shortName, icon], i) => {
+      const tile = document.createElement('div');
+      tile.className = `tl-tile tl-${typeKey} tl-future`;
+      tile.innerHTML =
+        `<span class="icon tl-icon">${icon}</span>` +
+        `<span class="tl-name">${shortName}</span>` +
+        `<span class="tl-dur">${dur/1000}s</span>` +
+        `<div class="tl-bar"><div class="tl-bar-fill"></div></div>`;
+      tl.appendChild(tile);
+      _tileEls.push(tile);
+      _tileFills.push(tile.querySelector('.tl-bar-fill'));
+    });
+    setTimelineCurrent(0);
+  }
+
+  function setTimelineCurrent(idx) {
+    _tileEls.forEach((el, i) => {
+      el.classList.remove('tl-done','tl-current','tl-future');
+      if (i < idx) el.classList.add('tl-done');
+      else if (i === idx) el.classList.add('tl-current');
+      else { el.classList.add('tl-future'); if (_tileFills[i]) _tileFills[i].style.width = '0%'; }
+    });
+    if (_tileEls[idx]) _tileEls[idx].scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' });
+  }
+
+  async function runPhase(idx, [typeKey, labelL, dur, name,, icon, desc]) {
+    if (_hcalAbort) return;
+    NQ.sound.phase(typeKey);
+    _preview.setLabelTint(TYPE_CLS[typeKey] === 'ready' ? null : (TYPE_CLS[typeKey] || null));
+    const cls = TYPE_CLS[typeKey] || 'ready';
+    document.getElementById('pt-icon').textContent = icon;
+    document.getElementById('pt-icon').className = 'icon pt-phase-icon ' + cls;
+    document.getElementById('pt-name').textContent = name;
+    document.getElementById('pt-name').className = 'pt-phase-name ' + cls;
+    document.getElementById('pt-desc').textContent = desc;
+    document.getElementById('pt-progress').textContent = `step ${idx + 1} / ${HCAL_PHASES.length}`;
+    setTimelineCurrent(idx);
+
+    await fetch('/classify/cal', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({action:'label', label_L: labelL}),
+    }).catch(() => {});
+
+    const fill = _tileFills[idx];
+    const t0   = Date.now();
+    while (Date.now() - t0 < dur) {
+      if (_hcalAbort) return;
+      const el  = Date.now() - t0;
+      const rem = Math.max(0, Math.ceil((dur - el) / 1000));
+      document.getElementById('pt-timer').textContent = rem + 's';
+      if (fill) fill.style.width = Math.min(100, el / dur * 100) + '%';
+      await _hcalSleep(80);
+    }
+    if (fill) fill.style.width = '100%';
+  }
+
+  function openHcalOverlay() {
+    _hcalAbort = false;
+    _hcalAccepted = false;
+    _hcalDatasetName = null;
+    document.getElementById('panel-training').classList.remove('hidden');
+    document.getElementById('pt-quality').classList.add('hidden');
+    document.getElementById('hcal-retry').classList.add('hidden');
+    document.getElementById('hcal-start-rec').classList.add('hidden');
+    document.getElementById('hcal-cancel').disabled = false;
+    document.getElementById('pt-icon').textContent = 'model_training';
+    document.getElementById('pt-icon').className = 'icon pt-phase-icon ready';
+    document.getElementById('pt-name').textContent = 'CALIBRATION SESSION';
+    document.getElementById('pt-name').className = 'pt-phase-name ready';
+    document.getElementById('pt-desc').textContent = 'Connecting to calibration engine…';
+    document.getElementById('pt-timer').textContent = '—';
+    document.getElementById('pt-progress').textContent = 'preparing…';
+    buildTimeline();
+    runHcal();
+  }
+
+  async function runHcal() {
+    const nameEl = document.getElementById('pt-name');
+    const descEl = document.getElementById('pt-desc');
+    const timerEl = document.getElementById('pt-timer');
+    const progEl  = document.getElementById('pt-progress');
+
+    try {
+      _startRmsPoll();
+      // Calibrate FIRST, with the device NOT recording. The server collects the
+      // calibration samples from the live stream regardless of recording state;
+      // recording is started later, only if the signal quality is acceptable.
+      // Any leftover dataset from a previous attempt is discarded before we begin.
+      await _discardHcalDataset();
+      nameEl.textContent = 'CALIBRATION SESSION';
+      nameEl.className = 'pt-phase-name ready';
+      descEl.textContent = 'We will record a short calibration first. Holter recording starts only after it passes.';
+      timerEl.textContent = '';
+      {
+        const t0i = Date.now();
+        while (Date.now() - t0i < HCAL_INTRO_MS) {
+          if (_hcalAbort) { _stopRmsPoll(); return; }
+          await _hcalSleep(120);
+        }
+      }
+
+      await fetch('/classify/cal', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({action:'start'}),
+      });
+
+      for (let i = 0; i < HCAL_PHASES.length; i++) {
+        if (_hcalAbort) { _stopRmsPoll(); return; }
+        await runPhase(i, HCAL_PHASES[i]);
+      }
+
+      if (_hcalAbort) { _stopRmsPoll(); return; }
+      _tileEls.forEach(el => { el.classList.remove('tl-current','tl-future'); el.classList.add('tl-done'); });
+      nameEl.textContent = 'SAVING DATASET…';
+      nameEl.className = 'pt-phase-name ready';
+      document.getElementById('pt-icon').textContent = 'save';
+      document.getElementById('pt-icon').className = 'icon pt-phase-icon ready';
+      timerEl.textContent = '';
+      progEl.textContent = 'saving…';
+      descEl.textContent = 'Storing calibration samples…';
+
+      const stopR = await fetch('/classify/cal', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({action:'stop'}),
+      }).then(r => r.json());
+      const samples = stopR.samples || 0;
+      _hcalDatasetName = stopR.dataset || null;
+
+      nameEl.textContent = 'CHECKING SIGNAL…';
+      progEl.textContent = 'training…';
+      descEl.textContent = `${samples} samples captured — checking signal quality…`;
+
+      // Train ONLY to assess signal quality — classifier is not saved (save:false).
+      const trainR = await fetch('/classify/train', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({save:false}),
+      }).then(r => r.json());
+      const res = trainR.result?.L || {};
+
+      _stopRmsPoll();
+      if (!res.ok) {
+        await _discardHcalDataset();   // poor calibration must not seed a recording
+        showHcalResult('bad', 0, 0, 0, res.error || 'Not enough data collected');
+      } else if (res.quality === 'bad') {
+        await _discardHcalDataset();
+        _hcalThreshold = null;
+        showHcalResult('bad', Math.round((res.acc||0)*100), res.rms_ratio||0, res.windows||0, null);
+      } else {
+        _hcalThreshold = typeof res.rms_threshold === 'number' ? res.rms_threshold : null;
+        showHcalResult(res.quality, Math.round((res.acc||0)*100), res.rms_ratio||0, res.windows||0, null);
+      }
+    } catch (e) {
+      _stopRmsPoll();
+      await _discardHcalDataset();
+      document.getElementById('pt-icon').textContent = 'error';
+      document.getElementById('pt-icon').className = 'icon pt-phase-icon contract';
+      nameEl.textContent = 'ERROR';
+      nameEl.className = 'pt-phase-name contract';
+      descEl.textContent = e.message;
+      showHcalResult('bad', 0, 0, 0, e.message);
+    }
+  }
+
+  function showHcalResult(quality, acc, rmsRatio, wins, errMsg) {
+    const iconEl  = document.getElementById('pt-icon');
+    const nameEl  = document.getElementById('pt-name');
+    const timerEl = document.getElementById('pt-timer');
+    const progEl  = document.getElementById('pt-progress');
+    const dotEl   = document.getElementById('pt-q-dot');
+    const titleEl = document.getElementById('pt-q-title');
+    const recEl   = document.getElementById('pt-q-rec');
+
+    timerEl.textContent = '';
+    progEl.textContent = '';
+    _preview.setLabelTint(null);
+    NQ.sound.complete(quality !== 'bad');
+    const phaseName = quality === 'good' ? 'SIGNAL GOOD' : quality === 'ok' ? 'SIGNAL MARGINAL' : 'SIGNAL POOR';
+    const cls = quality === 'good' ? 'ready' : quality === 'ok' ? 'relax' : 'contract';
+    iconEl.textContent = quality === 'good' ? 'check_circle' : quality === 'ok' ? 'warning' : 'error';
+    iconEl.className = 'icon pt-phase-icon ' + cls;
+    nameEl.textContent = phaseName;
+    nameEl.className = 'pt-phase-name ' + cls;
+    document.getElementById('pt-desc').textContent =
+      quality === 'bad' ? 'Signal quality is too low — recording not started.' :
+      'Calibration passed — press Start Recording to begin.';
+
+    const TITLES = {
+      good: `SIGNAL QUALITY: GOOD — ${acc}% accuracy`,
+      ok:   `SIGNAL QUALITY: MARGINAL — ${acc}% accuracy`,
+      bad:  errMsg ? 'CALIBRATION FAILED' : `SIGNAL QUALITY: POOR — ratio ${rmsRatio}×`,
+    };
+    const RECS = {
+      good: `Sensors are placed correctly (${wins} windows, ratio ${rmsRatio}×).\nPress Start Recording, then wear the device and come back to stop it.\nWhen finished, load the data and the timeline is built automatically from this calibration.`,
+      ok:   `The timeline may be less accurate (ratio ${rmsRatio}×).\n⚑ Press electrode more firmly\n⚑ Clean skin with an alcohol wipe\nStart recording anyway, or retry calibration for a better signal.`,
+      bad:  errMsg
+        ? `${errMsg}\n⚑ Re-apply electrode\n⚑ Clean skin with an alcohol wipe\n⚑ Check the GND connection\nRetry calibration, or cancel.`
+        : `Signal barely differs between rest and contraction (ratio ${rmsRatio}×).\n⚑ Clean skin with an alcohol wipe and let it dry\n⚑ Press electrode firmly onto the muscle belly\n⚑ Place GND electrode on C7 or wrist bone\nRetry calibration, or cancel.`,
+    };
+
+    dotEl.className   = 'pt-q-dot ' + quality;
+    titleEl.className = 'pt-q-title ' + quality;
+    titleEl.textContent = TITLES[quality];
+    recEl.textContent   = RECS[quality];
+    document.getElementById('pt-quality').classList.remove('hidden');
+
+    document.getElementById('hcal-retry').classList.remove('hidden');
+    if (quality !== 'bad') {
+      // Calibration passed — this button STARTS the Holter recording.
+      document.getElementById('hcal-start-rec').classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('hcal-cancel').addEventListener('click', async () => {
+    // Nothing is recording yet (recording only starts on accept), so just abort
+    // calibration, discard its dataset, and close the panel.
+    _hcalAbort = true;
+    _stopRmsPoll();
+    await _discardHcalDataset();
+    document.getElementById('panel-training').classList.add('hidden');
+  });
+
+  document.getElementById('hcal-retry').addEventListener('click', () => {
+    // Re-run calibration. runHcal discards the previous attempt's dataset first.
+    document.getElementById('pt-quality').classList.add('hidden');
+    document.getElementById('hcal-retry').classList.add('hidden');
+    document.getElementById('hcal-start-rec').classList.add('hidden');
+    _hcalAbort = false;
+    buildTimeline();
+    runHcal();
+  });
+
+  document.getElementById('hcal-start-rec').addEventListener('click', async () => {
+    // Calibration passed: NOW start the Holter recording, then dismiss the panel.
+    _hcalAccepted = true;
+    await doStartRecording();
+    document.getElementById('panel-training').classList.add('hidden');
+  });
+
+  // ── Classify loaded Holter data ────────────────────────────────────────────
+
+  // Train a classifier from the calibration session recorded at the start of the
+  // recording (the newest saved dataset) and return its RMS threshold. Falls back
+  // to whatever model is currently loaded on the server.
+  async function resolveHolterThreshold() {
+    try {
+      const dl = await fetch('/classify/datasets').then(r => r.json());
+      const ds = (dl.datasets || [])[0];
+      if (ds && ds.name) {
+        const tr = await fetch('/classify/datasets/train', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({name: ds.name}),
+        }).then(r => r.json());
+        const res = tr.result?.L;
+        if (res && res.ok && typeof res.rms_threshold === 'number') {
+          return { thr: res.rms_threshold, fromCal: true };
+        }
+      }
+    } catch (_) {}
+    try {
+      const st  = await fetch('/classify/status').then(r => r.json());
+      const inf = st.model_info?.L;
+      if (inf && inf.ok && typeof inf.rms_threshold === 'number') {
+        return { thr: inf.rms_threshold, fromCal: false };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function fmtDurShort(s) {
+    s = Math.round(s);
+    const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${sec}s`;
+    return `${sec}s`;
+  }
+
+  // Apply a threshold to the loaded data → tense/relax timeline + stats.
+  function classifyHolterWithThreshold(thr, fromCal) {
+    const rms0 = currentData.channels[0]?.rms;
+    if (!rms0) return;
+    _hcalThreshold = thr;
+    _holterLabels = rms0.map(v => isNaN(v) ? null : (v > thr ? 'contract' : 'relax'));
+
+    // Statistics cover the whole recording.
+    let nTotal = 0, nContract = 0;
+    for (let i = 0; i < _holterLabels.length; i++) {
+      const l = _holterLabels[i];
+      if (l === null) continue;
+      nTotal++;
+      if (l === 'contract') nContract++;
+    }
+    const pTense = nTotal ? Math.round(nContract / nTotal * 100) : 0;
+    const pRelax = nTotal ? 100 - pTense : 0;
+
+    const holterDur = currentData.duration_s;
+    const tenseSec = nTotal ? holterDur * nContract / nTotal : 0;
+    const relaxSec = nTotal ? holterDur * (nTotal - nContract) / nTotal : 0;
+
+    document.getElementById('clas-tense').textContent = pTense + '%';
+    document.getElementById('clas-relax').textContent = pRelax + '%';
+    document.getElementById('clas-thr').textContent   = thr.toFixed(4);
+    document.getElementById('clas-note').textContent  =
+      nTotal + ' records · thr ' + thr.toFixed(4) + (fromCal ? ' · from calibration' : '');
+    document.getElementById('clas-strip').classList.remove('hidden');
+
+    // Top summary stats
+    document.getElementById('st-tense').textContent = `${fmtDurShort(tenseSec)} (${pTense}%)`;
+    document.getElementById('st-relax').textContent = `${fmtDurShort(relaxSec)} (${pRelax}%)`;
+    document.getElementById('st-tense-item').style.display = '';
+    document.getElementById('st-relax-item').style.display = '';
+
+    redrawAll();
+  }
+
+  // Auto-build the timeline when data is loaded: train from the calibration
+  // session recorded at the start, then classify the whole recording.
+  async function autoClassifyHolter() {
+    if (!currentData) return;
+    statusTxt.innerHTML = '<span class="spin"></span> training classifier from calibration…';
+    try {
+      const t = await resolveHolterThreshold();
+      if (!t) {
+        statusTxt.textContent = 'No calibration found — record a Holter session (Start Recording) to build a timeline.';
+        return;
+      }
+      classifyHolterWithThreshold(t.thr, t.fromCal);
+      statusTxt.textContent = '';
+    } catch (e) {
+      statusTxt.textContent = 'Classification error: ' + e.message;
+    }
+  }
+
+  document.getElementById('btn-classify-rec').addEventListener('click', async () => {
+    if (!currentData) { alert('Load Holter data first.'); return; }
+    const btn = document.getElementById('btn-classify-rec');
+    btn.disabled = true;
+    try {
+      await autoClassifyHolter();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ── Load from device ───────────────────────────────────────────────────────
+  btnDevice.addEventListener('click', async () => {
+    btnDevice.disabled = true;
+    statusTxt.innerHTML = '<span class="spin"></span> loading from device…';
+    try {
+      const PAGE = 500;
+      let offset = 0, total = null;
+      // raw rows: [{ms, unix, gpio:[...], rms:[...]}]
+      const allRows = [];
+      while (true) {
+        const resp = await fetch(`/session/records?offset=${offset}&count=${PAGE}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} — device connected?`);
+        const j = await resp.json();
+        if (total === null) total = j.total;
+        if (!j.rows || j.rows.length === 0) break;
+        allRows.push(...j.rows);
+        offset += j.rows.length;
+        statusTxt.innerHTML = `<span class="spin"></span> ${allRows.length} / ${total} records…`;
+        if (offset >= total) break;
+      }
+      if (allRows.length === 0) throw new Error('No records on device');
+      renderData(rowsToData(allRows), 'device — neckquest_adc');
+      statusTxt.textContent = '';
+    } catch (e) {
+      statusTxt.textContent = 'Error: ' + e.message;
+    } finally {
+      btnDevice.disabled = false;
+    }
+  });
+})();
+</script>
+<script>fetch("/version.json").then(r=>r.json()).then(d=>{var el=document.getElementById("ver-fw");if(el)el.textContent=d.web;}).catch(()=>{});</script>
+</body>
+</html>

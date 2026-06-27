@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Device Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/training-shared.js"></script>
+<style>
+/* Centered scroll container holding the welcome cards. */
+.page { display: flex; flex-direction: column; align-items: center; padding: 28px 20px 48px; }
+
+/* Hero */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 36px; text-align: center; }
+.hero-icon { font-size: 64px; color: var(--pri); }
+.hero h1 { font-size: 2rem; font-weight: 700; letter-spacing: 0.12em; color: var(--pri); }
+.hero p  { font-size: 0.9rem; color: var(--on-sur-v); max-width: 340px; line-height: 1.5; }
+
+/* Card */
+.card {
+  width: 100%; max-width: 420px;
+  background: var(--sur-c);
+  border: 1px solid var(--out-v);
+  border-radius: 16px; padding: 20px 22px;
+  margin-bottom: 16px;
+}
+.card-title {
+  font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.14em;
+  color: var(--pri); font-weight: 600; margin-bottom: 14px;
+}
+.status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.status-item { display: flex; flex-direction: column; gap: 2px; }
+.status-lbl { font-size: 0.55rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--on-sur-v); }
+.status-val { font-size: 0.88rem; font-weight: 500; font-family: 'Roboto Mono', monospace; color: var(--on-sur); }
+.status-val.ok  { color: var(--pri); }
+.status-val.warn{ color: var(--ter); }
+
+/* Links */
+.link-list { display: flex; flex-direction: column; gap: 8px; }
+.link-btn {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--sur-hi);
+  border: 1px solid var(--out-v);
+  text-decoration: none; color: var(--on-sur);
+  transition: background 0.15s, border-color 0.15s;
+}
+.link-btn:hover { background: var(--sur-lo); border-color: var(--pri); }
+.link-btn .icon { font-size: 24px; color: var(--pri); flex-shrink: 0; }
+.link-btn.secondary .icon { color: var(--sec); }
+.link-btn.tertiary  .icon { color: var(--ter); }
+.link-btn-body { display: flex; flex-direction: column; gap: 1px; }
+.link-btn-title { font-size: 0.88rem; font-weight: 500; }
+.link-btn-sub   { font-size: 0.68rem; color: var(--on-sur-v); }
+
+/* Memory management card */
+.mem-bar-bg{height:8px;background:var(--out-v);border-radius:4px;overflow:hidden;margin-bottom:4px}
+.mem-bar-fill{height:100%;background:var(--pri);border-radius:4px;transition:width .4s}
+.mem-stat-lbl{font-size:.65rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;margin-bottom:12px;display:block}
+.m-file{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--out-v)}
+.m-file:last-child{border-bottom:none}
+.m-fname{flex:1;font-size:.76rem;font-family:'Roboto Mono',monospace;word-break:break-all}
+.m-fsize{font-size:.68rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;white-space:nowrap}
+.m-frecs{font-size:.65rem;color:var(--pri);white-space:nowrap}
+.m-fdl{font-size:.7rem;color:var(--sec);text-decoration:none;padding:2px 8px;border:1px solid var(--sec);border-radius:6px;white-space:nowrap}
+.m-empty{font-size:.78rem;color:var(--on-sur-v);padding:8px 0;text-align:center}
+.mem-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.mbtn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:20px;border:none;font:.8rem/1 'Roboto',sans-serif;font-weight:500;cursor:pointer;text-decoration:none;transition:opacity .15s}
+.mbtn:hover{opacity:.85}
+.mbtn .icon{font-size:16px}
+.mbtn-pri{background:var(--pri);color:var(--on-pri)}
+.mbtn-del{background:#93000A;color:#FFDAD6}
+.mbtn-sec{background:var(--sur-hi);color:var(--on-sur);border:1px solid var(--out-v)}
+.mem-time-lbl{color:var(--pri)!important;margin-top:-8px}
+.m-fdel{display:inline-flex;align-items:center;padding:2px 4px;border:none;background:transparent;color:var(--out);cursor:pointer;border-radius:4px;flex-shrink:0}.m-fdel:hover{color:#FFDAD6;background:rgba(147,0,10,.3)}.m-fdel .icon{font-size:16px}
+/* LED legend */
+.led-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--out-v)}
+.led-row:last-child{border-bottom:none}
+.led-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.led-yellow{background:#FFD600;box-shadow:0 0 6px 1px rgba(255,214,0,.5)}
+.led-white{background:#e0e0e0;box-shadow:0 0 4px 1px rgba(224,224,224,.35)}
+.led-green{background:#4CAF50;box-shadow:0 0 6px 1px rgba(76,175,80,.5)}
+.led-blue{background:#2196F3;box-shadow:0 0 6px 1px rgba(33,150,243,.5)}
+.led-red{background:#F44336;box-shadow:0 0 6px 1px rgba(244,67,54,.5)}
+.led-dual{background:linear-gradient(90deg,#4CAF50 50%,#2196F3 50%);box-shadow:0 0 6px 1px rgba(100,180,120,.4)}
+@keyframes led-blink{0%,100%{opacity:1}50%{opacity:.08}}
+@keyframes led-blink-fast{0%,100%{opacity:1}50%{opacity:.08}}
+@keyframes led-blink-alt{0%,24%{background:#4CAF50}25%,49%{background:transparent}50%,74%{background:#2196F3}75%,100%{background:transparent}}
+.anim-blink{animation:led-blink .5s ease-in-out infinite}
+.anim-blink-slow{animation:led-blink 1s ease-in-out infinite}
+.anim-blink-fast{animation:led-blink-fast .2s ease-in-out infinite}
+.anim-blink-alt{animation:led-blink-alt 1s steps(1) infinite;box-shadow:none}
+.led-info{display:flex;flex-direction:column;gap:1px}
+.led-state{font-size:.78rem;font-weight:500;color:var(--on-sur)}
+.led-desc{font-size:.64rem;color:var(--on-sur-v)}
+/* Footer */
+.footer { margin-top: 32px; font-size: 0.62rem; color: var(--out); text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/"><span class="icon">home</span>Device Home</a>
+  <a href="/live"><span class="icon">sensors</span>Live</a>
+  <a href="/holter"><span class="icon">history</span>Holter</a>
+  <a href="/live-classify"><span class="icon">model_training</span>Live Classify</a>
+  <a href="/help"><span class="icon">help_outline</span>Help<span id="ver-fw" class="nav-ver"></span></a>
+</nav>
+<script>(function(){var a=[].slice.call(document.querySelectorAll('.nav a')).filter(function(x){return x.getAttribute('href')===location.pathname})[0]||document.querySelector('.nav a');if(a)a.classList.add('active');})();</script>
+
+<div class="topbar"><div class="title"><span class="icon">home</span>DEVICE HOME</div></div>
+
+<main class="page">
+<div class="hero">
+  <span class="icon hero-icon">sensors</span>
+  <h1>NECKQUEST</h1>
+  <p>GPIO-named ADC live monitor — pin/noise diagnostics for ESP32-S3</p>
+</div>
+
+<!-- Device status card -->
+<div class="card">
+  <div class="card-title">Device status</div>
+  <div class="status-grid" id="status-grid">
+    <div class="status-item"><span class="status-lbl">IP address</span><span class="status-val" id="s-ip">…</span></div>
+    <div class="status-item"><span class="status-lbl">Uptime</span><span class="status-val" id="s-uptime">…</span></div>
+    <div class="status-item"><span class="status-lbl">NTP time</span><span class="status-val" id="s-ntp">…</span></div>
+    <div class="status-item"><span class="status-lbl">Status</span><span class="status-val" id="s-mode">…</span></div>
+    <div class="status-item"><span class="status-lbl">Channels</span><span class="status-val" id="s-cal">…</span></div>
+    <div class="status-item"><span class="status-lbl">Holter records</span><span class="status-val" id="s-recs">…</span></div>
+    <div class="status-item"><span class="status-lbl">Flash free</span><span class="status-val" id="s-free">…</span></div>
+    <div class="status-item"><span class="status-lbl">Device</span><span class="status-val ok">ESP32-S3</span></div>
+    <div class="status-item"><span class="status-lbl">Firmware</span><span class="status-val" id="s-fw">…</span></div>
+  </div>
+</div>
+
+<!-- LED legend card -->
+<div class="card">
+  <div class="card-title">LED indicator (GPIO48 · WS2812)</div>
+  <div class="led-row">
+    <div class="led-dot led-white"></div>
+    <div class="led-info">
+      <span class="led-state">Dim white — solid</span>
+      <span class="led-desc">Idle and ready — device connected, nothing active</span>
+    </div>
+  </div>
+  <div class="led-row">
+    <div class="led-dot led-green anim-blink"></div>
+    <div class="led-info">
+      <span class="led-state">Green — 2 Hz blink</span>
+      <span class="led-desc">Holter recording active</span>
+    </div>
+  </div>
+  <div class="led-row">
+    <div class="led-dot led-blue anim-blink"></div>
+    <div class="led-info">
+      <span class="led-state">Blue — 2 Hz blink</span>
+      <span class="led-desc">Live streaming / data transfer active</span>
+    </div>
+  </div>
+  <div class="led-row">
+    <div class="led-dot led-dual anim-blink-alt"></div>
+    <div class="led-info">
+      <span class="led-state">Green + blue — alternating</span>
+      <span class="led-desc">Recording and live streaming at the same time</span>
+    </div>
+  </div>
+  <div class="led-row">
+    <div class="led-dot led-yellow anim-blink-slow"></div>
+    <div class="led-info">
+      <span class="led-state">Yellow — 1 Hz blink</span>
+      <span class="led-desc">Warning — connecting to WiFi or check the web interface</span>
+    </div>
+  </div>
+  <div class="led-row">
+    <div class="led-dot led-red anim-blink-fast"></div>
+    <div class="led-info">
+      <span class="led-state">Red — rapid 5 Hz blink</span>
+      <span class="led-desc">Critical error — WiFi lost, recording failed</span>
+    </div>
+  </div>
+</div>
+
+<!-- Memory management card -->
+<div class="card">
+  <div class="card-title">Memory management</div>
+  <div class="mem-bar-bg"><div class="mem-bar-fill" id="m-bar" style="width:0%"></div></div>
+  <span class="mem-stat-lbl" id="m-stat">loading…</span>
+  <span class="mem-stat-lbl mem-time-lbl" id="m-time"></span>
+  <div id="m-files">loading…</div>
+  <div class="mem-actions">
+    <button id="btn-dl-csv" class="mbtn mbtn-pri">
+      <span class="icon">download</span><span id="btn-dl-lbl">Download CSV</span>
+    </button>
+    <button id="m-clear" class="mbtn mbtn-del">
+      <span class="icon">delete_sweep</span>Clear all data
+    </button>
+    <button id="m-refresh" class="mbtn mbtn-sec">
+      <span class="icon">refresh</span>Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Navigation card -->
+<div class="card">
+  <div class="card-title">Navigate</div>
+  <div class="link-list">
+    <a class="link-btn" href="/live">
+      <span class="icon">monitor_heart</span>
+      <div class="link-btn-body">
+        <span class="link-btn-title">Live Monitor</span>
+        <span class="link-btn-sub">EMG charts, quest mode, calibration</span>
+      </div>
+    </a>
+    <button class="link-btn secondary" id="btn-dl-csv2" style="width:100%;text-align:left;cursor:pointer">
+      <span class="icon">download</span>
+      <div class="link-btn-body">
+        <span class="link-btn-title" id="btn-dl-csv2-lbl">Download CSV</span>
+        <span class="link-btn-sub">Full ADC log — millis, unix_sec, gpio/rms for 4 slots</span>
+      </div>
+    </button>
+    <a class="link-btn tertiary" href="/session/report">
+      <span class="icon">summarize</span>
+      <div class="link-btn-body">
+        <span class="link-btn-title">Session Report (JSON)</span>
+        <span class="link-btn-sub">rest_score, balance, peak_no_rest_s, quests_done</span>
+      </div>
+    </a>
+    <a class="link-btn tertiary" href="/status">
+      <span class="icon">memory</span>
+      <div class="link-btn-body">
+        <span class="link-btn-title">Device Status (JSON)</span>
+        <span class="link-btn-sub">uptime, NTP, free bytes, record count</span>
+      </div>
+    </a>
+    <a class="link-btn secondary" href="/live">
+      <span class="icon">stream</span>
+      <div class="link-btn-body">
+        <span class="link-btn-title">Live Data (JSON)</span>
+        <span class="link-btn-sub">GET /live — GPIO-named ADC samples</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="footer">
+  NeckQuest · PhysTech 2026 · ESP32-S3-N16R8<br>
+  http://neckquest.local &nbsp;·&nbsp; http://192.168.1.8
+</div>
+</main>
+
+<script>
+(async function() {
+  function fmtUptime(ms) {
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return s + 's';
+    const m = Math.floor(s / 60), sec = s % 60;
+    if (m < 60) return m + 'm ' + String(sec).padStart(2,'0') + 's';
+    const h = Math.floor(m / 60), min = m % 60;
+    return h + 'h ' + String(min).padStart(2,'0') + 'm';
+  }
+  function fmtBytes(b) {
+    if (b > 1_048_576) return (b / 1_048_576).toFixed(1) + ' MB';
+    if (b > 1024)      return (b / 1024).toFixed(0) + ' KB';
+    return b + ' B';
+  }
+  function fmtUnix(u) {
+    if (!u) return 'not synced';
+    return new Date(u * 1000).toISOString().replace('T',' ').slice(0,19) + ' UTC';
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch('/status');
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      document.getElementById('s-ip').textContent     = d.wifi_ip || location.hostname;
+      document.getElementById('s-uptime').textContent = fmtUptime(d.uptime_ms || 0);
+      const ntpEl = document.getElementById('s-ntp');
+      ntpEl.textContent = fmtUnix(d.unix_sec);
+      ntpEl.className   = 'status-val ' + (d.ntp_synced ? 'ok' : 'warn');
+      const modeEl = document.getElementById('s-mode');
+      modeEl.textContent = d.recording ? 'RECORDING' : 'IDLE';
+      modeEl.className   = 'status-val ' + (d.recording ? 'ok' : 'warn');
+      const calEl = document.getElementById('s-cal');
+      calEl.textContent = 'GPIO10 · LEFT TRAP';
+      calEl.className   = 'status-val ok';
+      document.getElementById('s-recs').textContent = (d.record_count || 0).toLocaleString();
+      document.getElementById('s-free').textContent = fmtBytes(d.free_bytes || 0);
+    } catch(_) {
+      document.getElementById('s-ip').textContent = 'offline';
+    }
+  }
+
+  async function loadMemory() {
+    try {
+      const d = await fetch('/files').then(r => r.json());
+      const used = d.used_bytes || 0, total = d.total_bytes || 1;
+      const pct = Math.min(100, Math.round(used / total * 100));
+      document.getElementById('m-bar').style.width = pct + '%';
+      document.getElementById('m-stat').textContent =
+          fmtBytes(used) + ' used / ' + fmtBytes(total) + ' total — ' + fmtBytes(d.free_bytes || 0) + ' free (' + pct + '%)';
+      const freeSec = Math.floor((d.free_bytes || 0) / (6 * 10)); // ≈6 B/rec (delta-compressed) × 10 rec/s
+      const h = Math.floor(freeSec / 3600), m = Math.floor((freeSec % 3600) / 60);
+      document.getElementById('m-time').textContent =
+          '⏱ ≈ ' + (h > 0 ? h + ' h ' + m + ' min' : m + ' min') + ' recording time remaining  (10 Hz · delta-compressed)';
+      const files = d.files || [];
+      const wrap = document.getElementById('m-files');
+      if (!files.length) {
+        wrap.innerHTML = '<div class="m-empty">No files stored yet.</div>';
+      } else {
+        wrap.innerHTML = files.map(f => {
+          const recs = f.records != null ? f.records.toLocaleString() + ' records' : '';
+          const dl   = f.download ? `<a href="${f.download}" download class="m-fdl">CSV ↓</a>` : '';
+          return `<div class="m-file"><span class="m-fname">${f.name}</span><span class="m-fsize">${fmtBytes(f.size)}</span><span class="m-frecs">${recs}</span>${dl}<button class="m-fdel" data-name="${f.name}" title="Delete this file"><span class="icon">delete</span></button></div>`;
+        }).join('');
+      }
+    } catch(_) {
+      document.getElementById('m-stat').textContent = 'offline';
+      document.getElementById('m-files').innerHTML = '<div class="m-empty">Could not load file list.</div>';
+    }
+  }
+
+  document.getElementById('m-refresh').addEventListener('click', loadMemory);
+  document.getElementById('m-clear').addEventListener('click', async () => {
+    if (!confirm('Delete ALL files in LittleFS? This cannot be undone.')) return;
+    try {
+      const r = await fetch('/files', { method: 'DELETE' });
+      const d = await r.json();
+      if (d.ok) {
+        alert('Deleted ' + (d.deleted_files || 0) + ' file(s).');
+        await Promise.all([loadMemory(), refresh()]);
+      }
+    } catch(_) { alert('Delete failed — device offline?'); }
+  });
+  document.getElementById('m-files').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.m-fdel');
+    if (!btn) return;
+    const name = btn.dataset.name;
+    if (!confirm('Delete ' + name + '? This cannot be undone.')) return;
+    try {
+      await fetch('/files?name=' + encodeURIComponent(name), { method: 'DELETE' });
+      await loadMemory();
+    } catch(_) { alert('Delete failed.'); }
+  });
+
+  // ── Download CSV via /session/records (avoids chunked-encoding bug) ──────
+  async function downloadCSV(btnEl, lblEl) {
+    btnEl.disabled = true;
+    const orig = lblEl.textContent;
+    try {
+      const PAGE = 500;
+      let offset = 0, total = null;
+      const lines = ['millis_ms,unix_sec,count,gpio0,rms0,gpio1,rms1,gpio2,rms2,gpio3,rms3'];
+      while (true) {
+        const r = await fetch(`/session/records?offset=${offset}&count=${PAGE}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const j = await r.json();
+        if (total === null) total = j.total;
+        if (!j.rows || !j.rows.length) break;
+        for (const row of j.rows) {
+          const cnt = row.gpio.filter(g => g > 0).length;
+          lines.push(`${row.ms},${row.unix},${cnt},${row.gpio[0]},${row.rms[0].toFixed(4)},${row.gpio[1]},${row.rms[1].toFixed(4)},${row.gpio[2]},${row.rms[2].toFixed(4)},${row.gpio[3]},${row.rms[3].toFixed(4)}`);
+        }
+        offset += j.rows.length;
+        lblEl.textContent = `${offset} / ${total}…`;
+        if (offset >= total) break;
+      }
+      if (lines.length < 2) throw new Error('No records');
+      const blob = new Blob([lines.join('\n')], {type: 'text/csv'});
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = 'neckquest_adc.csv'; a.click();
+      URL.revokeObjectURL(url);
+    } catch(e) {
+      alert('Download failed: ' + e.message);
+    } finally {
+      lblEl.textContent = orig;
+      btnEl.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-dl-csv').addEventListener('click', function() {
+    downloadCSV(this, document.getElementById('btn-dl-lbl'));
+  });
+  document.getElementById('btn-dl-csv2').addEventListener('click', function() {
+    downloadCSV(this, document.getElementById('btn-dl-csv2-lbl'));
+  });
+
+  refresh();
+  setInterval(refresh, 5000);
+  loadMemory();
+  fetch('/version.json').then(r=>r.json()).then(d=>{
+    var nav=document.getElementById('ver-fw');
+    if(nav)nav.textContent=d.web;
+    var grid=document.getElementById('s-fw');
+    if(grid)grid.textContent=d.fw;
+  }).catch(()=>{});
+})();
+</script>
+</body>
+</html>

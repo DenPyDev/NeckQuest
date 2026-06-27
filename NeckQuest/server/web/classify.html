@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Live Classify</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/training-shared.js"></script>
+<style>
+.hidden{display:none!important}
+
+/* ── Shared with /live ────────────────────────────────────────────────────── */
+.rec-badge{display:flex;align-items:center;gap:6px;font-size:.72rem;font-weight:500;letter-spacing:.06em}
+.rec-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;transition:background .3s}
+.rec-dot.on{background:#F44;animation:blink 1.2s ease-in-out infinite}
+.rec-dot.off{background:var(--out)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.rec-lbl{color:var(--on-sur-v)}
+
+#charts{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:1px;background:var(--out-v);min-height:0}
+.chart-card{position:relative;background:var(--sur);min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.ch-lbl{position:absolute;top:8px;left:12px;font-size:.66rem;font-weight:700;pointer-events:none;letter-spacing:.08em;text-transform:uppercase}
+.ch-rms{position:absolute;bottom:8px;right:12px;font-size:.7rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;pointer-events:none}
+.ch-state{position:absolute;top:8px;right:12px;font-size:.64rem;font-weight:700;font-family:'Roboto Mono',monospace;pointer-events:none;transition:color .3s}
+
+/* ── Bottom bar ───────────────────────────────────────────────────────────── */
+.botbar{flex-shrink:0;background:var(--sur-c);border-top:1px solid var(--out-v);display:flex;align-items:center;gap:6px;padding:8px 14px;flex-wrap:wrap}
+.spacer{flex:1}
+.btn-fill{display:inline-flex;align-items:center;gap:6px;padding:8px 16px 8px 10px;border-radius:20px;border:none;background:var(--pri);color:var(--on-pri);font-family:'Roboto',sans-serif;font-size:.82rem;font-weight:500;cursor:pointer;transition:opacity .15s}
+.btn-fill:hover{opacity:.85}.btn-fill:disabled{opacity:.38;cursor:not-allowed}
+.btn-fill.stop{background:var(--err-c);color:var(--on-err-c)}
+.btn-fill.sec{background:var(--sec-c);color:var(--on-sec-c,#000)}
+.btn-fill .icon{font-size:17px}
+.btn-lbl{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:16px;border:none;background:transparent;color:var(--on-sur-v);cursor:pointer;font:.74rem/1 'Roboto',sans-serif;font-weight:500;transition:background .15s;text-decoration:none}
+.btn-lbl:hover{background:rgba(255,255,255,.08)}.btn-lbl .icon{font-size:17px}
+.btn-lbl.danger:hover{background:rgba(255,80,80,.12);color:var(--bad)}
+.btn-lbl:disabled{opacity:.38;cursor:not-allowed}
+.acc-lbl{font-size:.66rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace}
+.acc-lbl.good{color:var(--ok)}.acc-lbl.bad{color:var(--bad)}
+
+/* ── Load dropdown ────────────────────────────────────────────────────────── */
+.load-wrap{position:relative}
+.load-dropdown{display:none;position:absolute;bottom:calc(100% + 4px);left:0;background:var(--sur-hi);border:1px solid var(--out-v);border-radius:10px;padding:4px;min-width:180px;z-index:99}
+.load-item{padding:7px 12px;font-size:.74rem;cursor:pointer;border-radius:7px;font-family:'Roboto Mono',monospace;color:var(--on-sur-v)}
+.load-item:hover{background:rgba(255,255,255,.07)}
+.load-item.disabled{opacity:.32;cursor:default;pointer-events:none}
+.load-item.del{color:var(--bad)}.load-item.del:hover{background:rgba(255,80,80,.12)}
+
+/* ── Has-model warning banner inside calibration modal ───────────────────── */
+.cal-has-model{display:none;align-items:center;gap:10px;padding:8px 12px;background:rgba(255,152,0,.08);border:1px solid rgba(255,152,0,.25);border-radius:10px}
+
+/* ── Calibration instruction modal ──────────────────────────────────────── */
+.cal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.cal-overlay.hidden{display:none!important}
+.cal-modal{background:var(--sur-c);border:1px solid var(--out-v);border-radius:20px;padding:24px;max-width:480px;width:100%;display:flex;flex-direction:column;gap:16px}
+.cal-modal h2{font-size:1.05rem;font-weight:700;color:var(--on-sur);display:flex;align-items:center;gap:8px}
+.cal-modal h2 .icon{color:var(--pri)}
+.cal-steps{display:flex;flex-direction:column;gap:10px}
+.cal-step{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1px solid var(--out-v)}
+.cal-step.step-relax{border-color:rgba(76,175,80,.35);background:rgba(76,175,80,.06)}
+.cal-step.step-tense{border-color:rgba(244,67,54,.35);background:rgba(244,67,54,.06)}
+.cal-step.step-work {border-color:rgba(177,203,242,.25);background:rgba(177,203,242,.04)}
+.cal-step-icon{font-size:22px;flex-shrink:0;margin-top:1px}
+.cal-step.step-relax .cal-step-icon{color:var(--ok)}
+.cal-step.step-tense .cal-step-icon{color:var(--bad)}
+.cal-step.step-work  .cal-step-icon{color:var(--sec)}
+.cal-step-body{flex:1;min-width:0}
+.cal-step-title{font-size:.82rem;font-weight:700;color:var(--on-sur);margin-bottom:3px}
+.cal-step-desc{font-size:.74rem;color:var(--on-sur-v);line-height:1.45}
+.cal-step-desc strong{color:var(--on-sur)}
+.cal-footer{font-size:.68rem;color:var(--out);line-height:1.5}
+.cal-modal-btns{display:flex;gap:8px;justify-content:flex-end}
+.cal-img-row{display:flex;gap:14px;align-items:flex-start}
+@media(max-width:540px){.cal-img-row{flex-direction:column}}
+.cal-img-wrap{flex-shrink:0;width:180px;overflow:hidden;border-radius:10px;cursor:zoom-in}
+.cal-img{width:100%;border-radius:10px;border:1px solid var(--out-v);display:block;transform-origin:center center;transition:transform .12s ease}
+.cal-legend{flex:1;display:flex;flex-direction:column;gap:7px}
+.cal-legend-title{font-size:.8rem;font-weight:700;color:var(--on-sur)}
+.cal-legend-item{display:flex;align-items:flex-start;gap:8px;font-size:.72rem;color:var(--on-sur-v);line-height:1.4}
+.cal-legend-item strong{color:var(--on-sur)}
+.cal-dot{flex-shrink:0;width:11px;height:11px;border-radius:50%;margin-top:2px}
+.cal-dot-red{background:#C90303}
+.cal-dot-blue{background:#1565C0}
+.cal-dot-black{background:#222;border:1px solid #666}
+.cal-legend-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:2px}
+.cal-legend-links a{font-size:.72rem;color:var(--pri)}
+.cal-legend-license{font-size:.62rem;color:var(--out);margin-top:2px}
+.cal-legend-license a{color:var(--out)}
+
+/* ── No-model panel ──────────────────────────────────────────────────────── */
+.panel-strip{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--sur-lo);border-bottom:1px solid var(--out-v);flex-shrink:0;flex-wrap:wrap}
+.panel-strip.hidden{display:none!important}
+.ps-title{font-size:.78rem;font-weight:700;color:var(--on-sur)}
+.ps-sub{font-size:.68rem;color:var(--on-sur-v);flex:1;min-width:0}
+.model-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;border:1px solid var(--out-v);background:var(--sur-hi);color:var(--on-sur-v);font-size:.68rem;font-family:'Roboto Mono',monospace;cursor:pointer;transition:border-color .15s}
+.model-chip:hover{border-color:var(--pri);color:var(--pri)}
+.model-chip .icon{font-size:12px}
+.no-models-txt{font-size:.66rem;color:var(--out);font-style:italic}
+
+/* ── Traffic-light classification display ───────────────────────────────── */
+.tl-box{flex-shrink:0;display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--out-v);transition:background .3s}
+.tl-box.hidden{display:none!important}
+.tl-box.st-relax{background:rgba(76,175,80,.15)}
+.tl-box.st-tense{background:rgba(244,67,54,.15)}
+.tl-box.st-wait {background:var(--sur-lo)}
+.tl-circle{width:40px;height:40px;border-radius:50%;flex-shrink:0;transition:background .3s,box-shadow .3s}
+.tl-circle.relax{background:#4CAF50;box-shadow:0 0 18px 4px rgba(76,175,80,.55)}
+.tl-circle.tense{background:#F44336;box-shadow:0 0 18px 4px rgba(244,67,54,.55)}
+.tl-circle.wait {background:var(--out);box-shadow:none}
+.tl-body{flex:1;min-width:0}
+.tl-state{font-size:1.1rem;font-weight:700;letter-spacing:.12em;transition:color .3s}
+.tl-state.relax{color:var(--ok)}.tl-state.tense{color:var(--bad)}.tl-state.wait{color:var(--out)}
+.tl-sub{font-size:.64rem;color:var(--on-sur-v);font-family:'Roboto Mono',monospace;margin-top:4px}
+.tl-right{font-size:.64rem;color:var(--out);font-family:'Roboto Mono',monospace;text-align:right;flex-shrink:0}
+
+/* ── Training panel ──────────────────────────────────────────────────────── */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes tile-ping{0%{box-shadow:0 0 0 0 rgba(121,215,212,.5)}70%{box-shadow:0 0 0 8px rgba(121,215,212,0)}100%{box-shadow:none}}
+
+.training-panel{display:flex;flex-direction:column;gap:6px;padding:10px 14px 8px;background:var(--sur-lo);border-bottom:1px solid var(--out-v);flex-shrink:0}
+.training-panel.hidden{display:none!important}
+.pt-phase-row{display:flex;align-items:center;gap:12px}
+.pt-phase-icon{font-size:26px;width:32px;text-align:center;flex-shrink:0;transition:color .3s}
+.pt-phase-icon.relax{color:var(--ok);animation:pulse 2s ease-in-out infinite}
+.pt-phase-icon.contract{color:var(--bad);animation:pulse 1s ease-in-out infinite}
+.pt-phase-icon.left{color:var(--warn);animation:pulse 1.2s ease-in-out infinite}
+.pt-phase-icon.right{color:var(--ter);animation:pulse 1.2s ease-in-out infinite}
+.pt-phase-icon.ready{color:var(--out)}
+.pt-text{flex:1;min-width:0}
+.pt-phase-name{font-size:.86rem;font-weight:700;font-family:'Roboto Mono',monospace;letter-spacing:.06em;transition:color .3s}
+.pt-phase-name.relax{color:var(--ok)}.pt-phase-name.contract{color:var(--bad)}
+.pt-phase-name.left{color:var(--warn)}.pt-phase-name.right{color:var(--ter)}.pt-phase-name.ready{color:var(--on-sur-v)}
+.pt-phase-desc{font-size:.66rem;color:var(--on-sur-v);margin-top:2px;line-height:1.3}
+.pt-timer{font-size:1.2rem;font-weight:700;font-family:'Roboto Mono',monospace;color:var(--pri);width:38px;text-align:right;flex-shrink:0}
+
+/* Cancel row inside training panel */
+.pt-cancel-row{display:flex;justify-content:flex-end;padding:2px 2px 0}
+
+/* Quality traffic-light result (shown after training completes) */
+.pt-quality{display:flex;align-items:flex-start;gap:10px;padding:8px 4px 4px}
+.pt-quality.hidden{display:none!important}
+.pt-q-dot{width:20px;height:20px;border-radius:50%;flex-shrink:0;margin-top:2px;transition:background .3s,box-shadow .3s}
+.pt-q-dot.good{background:#4CAF50;box-shadow:0 0 14px 4px rgba(76,175,80,.5)}
+.pt-q-dot.ok  {background:#FF9800;box-shadow:0 0 14px 4px rgba(255,152,0,.5)}
+.pt-q-dot.bad {background:#F44336;box-shadow:0 0 14px 4px rgba(244,67,54,.5)}
+.pt-q-body{flex:1;min-width:0}
+.pt-q-title{font-size:.78rem;font-weight:700;font-family:'Roboto Mono',monospace;letter-spacing:.05em}
+.pt-q-title.good{color:var(--ok)}.pt-q-title.ok{color:var(--warn)}.pt-q-title.bad{color:var(--bad)}
+.pt-q-rec{font-size:.66rem;color:var(--on-sur-v);margin-top:4px;line-height:1.5;white-space:pre-line}
+
+/* RMS bars */
+.pt-rms-row{display:flex;gap:10px;align-items:center;padding:0 2px}
+.pt-rms-ch{display:flex;align-items:center;gap:5px;font-size:.62rem;font-family:'Roboto Mono',monospace;color:var(--out)}
+.pt-rms-bar{width:70px;height:5px;background:var(--sur-hi);border-radius:3px;overflow:hidden;flex-shrink:0}
+.pt-rms-fill{height:100%;border-radius:3px;transition:width .12s ease}
+.rms-fill-L{background:var(--pri)}.rms-fill-R{background:var(--sec)}
+
+/* ── Timeline — bigger tiles with per-tile bar ───────────────────────────── */
+.pt-footer{display:flex;align-items:center;gap:10px}
+.pt-step-lbl{font-size:.6rem;color:var(--out);font-family:'Roboto Mono',monospace;white-space:nowrap;flex-shrink:0}
+.pt-timeline-wrap{overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--out-v) transparent;padding:3px 0;flex:1}
+.pt-timeline{display:flex;gap:5px;padding:0 2px}
+.tl-tile{flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:66px;height:76px;border-radius:9px;border:2px solid transparent;background:var(--sur-hi);gap:2px;transition:border-color .2s,opacity .2s,transform .2s,background .2s;position:relative;cursor:default;padding:0 4px 6px}
+.tl-tile .tl-icon{font-size:16px;line-height:1}
+.tl-tile .tl-name{font-size:.54rem;font-weight:700;letter-spacing:.04em;line-height:1.2;text-align:center}
+.tl-tile .tl-dur{font-size:.46rem;color:var(--out);font-family:'Roboto Mono',monospace}
+.tl-bar{position:absolute;bottom:4px;left:6px;right:6px;height:3px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.tl-bar-fill{height:100%;border-radius:2px;width:0%;transition:width .1s linear}
+
+.tl-ready{background:rgba(255,255,255,.03)}.tl-ready .tl-icon{color:var(--out-v)}.tl-ready .tl-name{color:var(--out)}
+.tl-relax{background:rgba(76,175,80,.10)}.tl-relax .tl-icon,.tl-relax .tl-name{color:var(--ok)}
+.tl-relax .tl-bar-fill{background:var(--ok)}
+.tl-contract{background:rgba(244,67,54,.10)}.tl-contract .tl-icon,.tl-contract .tl-name{color:var(--bad)}
+.tl-contract .tl-bar-fill{background:var(--bad)}
+.tl-left{background:rgba(255,152,0,.10)}.tl-left .tl-icon,.tl-left .tl-name{color:var(--warn)}
+.tl-left .tl-bar-fill{background:var(--warn)}
+.tl-right{background:rgba(239,203,141,.10)}.tl-right .tl-icon,.tl-right .tl-name{color:var(--ter)}
+.tl-right .tl-bar-fill{background:var(--ter)}
+.tl-ready .tl-bar-fill{background:var(--out-v)}
+
+.tl-done{opacity:.32}.tl-done .tl-bar-fill{width:100%!important;opacity:.6}
+.tl-done::after{content:'✓';position:absolute;top:3px;right:5px;font-size:.5rem;color:var(--ok);opacity:.8}
+.tl-current{border-color:var(--pri)!important;transform:scale(1.10);z-index:1;animation:tile-ping 1.6s ease-out}
+.tl-future{opacity:.45}
+</style>
+</head>
+<body class="app-shell">
+
+<nav class="nav">
+  <a href="/"><span class="icon">home</span>Device Home</a>
+  <a href="/live"><span class="icon">sensors</span>Live</a>
+  <a href="/holter"><span class="icon">history</span>Holter</a>
+  <a href="/live-classify"><span class="icon">model_training</span>Live Classify</a>
+  <a href="/help"><span class="icon">help_outline</span>Help<span id="ver-fw" class="nav-ver"></span></a>
+</nav>
+<script>(function(){var a=[].slice.call(document.querySelectorAll('.nav a')).filter(function(x){return x.getAttribute('href')===location.pathname})[0]||document.querySelector('.nav a');if(a)a.classList.add('active');})();</script>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="title"><span class="icon">model_training</span>LIVE CLASSIFY</div>
+  <div class="rec-badge"><div class="rec-dot off" id="rec-dot"></div><span class="rec-lbl" id="rec-lbl">stopped</span></div>
+</div>
+
+<!-- Panel A: No model -->
+<div class="panel-strip hidden" id="panel-nomodel">
+  <span class="ps-title">No model</span>
+  <span class="ps-sub">Train the classifier to detect left upper trapezius tension and relaxation.</span>
+  <div id="saved-models-nomodel" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+    <span class="no-models-txt">no saved models</span>
+  </div>
+</div>
+
+<!-- Panel B: Training -->
+<div class="training-panel hidden" id="panel-training">
+  <div class="pt-phase-row">
+    <span class="icon pt-phase-icon ready" id="pt-icon">self_improvement</span>
+    <div class="pt-text">
+      <div class="pt-phase-name ready" id="pt-name">GET READY</div>
+      <div class="pt-phase-desc" id="pt-desc">Sit naturally. Sensors are warming up.</div>
+    </div>
+    <span class="pt-timer" id="pt-timer">—</span>
+  </div>
+  <div class="pt-rms-row">
+    <div class="pt-rms-ch">LEFT TRAP <div class="pt-rms-bar"><div class="pt-rms-fill rms-fill-L" id="rms-bar-L" style="width:0%"></div></div></div>
+    <span class="pt-step-lbl" id="pt-progress">step 1 / 8</span>
+  </div>
+  <div class="pt-footer">
+    <div class="pt-timeline-wrap"><div class="pt-timeline" id="pt-timeline"></div></div>
+  </div>
+  <div class="pt-cancel-row">
+    <button class="btn-lbl danger" id="btn-stop-train">
+      <span class="icon">close</span>Cancel Training
+    </button>
+  </div>
+  <!-- Quality result (hidden until training finishes) -->
+  <div class="pt-quality hidden" id="pt-quality">
+    <div class="pt-q-dot" id="pt-q-dot"></div>
+    <div class="pt-q-body">
+      <div class="pt-q-title" id="pt-q-title"></div>
+      <div class="pt-q-rec"  id="pt-q-rec"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Panel C: Traffic-light classification display -->
+<div class="tl-box hidden st-wait" id="panel-active">
+  <div class="tl-circle wait" id="tl-circle"></div>
+  <div class="tl-body">
+    <div class="tl-state wait" id="tl-state">WAITING</div>
+    <div class="tl-sub"  id="tl-sub">LEFT TRAPEZIUS — classifying…</div>
+  </div>
+  <div class="tl-right" id="tl-right"></div>
+</div>
+
+<!-- Panel D: Saved datasets (shown in nomodel + active modes) -->
+<div class="panel-strip hidden" id="panel-datasets">
+  <span class="ps-title" style="white-space:nowrap">Past sessions</span>
+  <div id="dataset-list" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;flex:1">
+    <span class="no-models-txt">no saved sessions</span>
+  </div>
+</div>
+
+<!-- Charts: single channel — left upper trapezius GPIO10 -->
+<div id="charts" style="grid-template-rows:1fr">
+  <div class="chart-card" id="card-L">
+    <canvas id="canvas-L"></canvas>
+    <span class="ch-lbl" style="color:var(--pri)">LEFT TRAP · GPIO10</span>
+    <span class="ch-rms" id="rms-L">—</span>
+    <span class="ch-state" id="chst-L"></span>
+  </div>
+</div>
+
+<!-- Bottom bar -->
+<div class="botbar">
+  <!-- Live stream -->
+  <button class="btn-fill nq-needs-device" id="btn-live">
+    <span class="icon">play_arrow</span><span id="btn-live-lbl">Start Live</span>
+  </button>
+  <!-- Train button (nomodel + active modes) -->
+  <button class="btn-fill hidden nq-needs-device" id="btn-train">
+    <span class="icon">fiber_manual_record</span>Train
+  </button>
+  <!-- Classification toggle -->
+  <button class="btn-fill hidden nq-needs-device" id="btn-classify">
+    <span class="icon">play_arrow</span><span id="btn-classify-lbl">Start Classification</span>
+  </button>
+  <!-- Save / Load -->
+  <button class="btn-lbl hidden" id="btn-save-as"><span class="icon">save</span>Save</button>
+  <div class="load-wrap hidden" id="load-wrap">
+    <button class="btn-lbl" id="btn-load-open">
+      <span class="icon">folder_open</span>Load<span class="icon" style="font-size:13px;margin-left:1px">expand_more</span>
+    </button>
+    <div class="load-dropdown" id="load-dropdown">
+      <div id="load-list"></div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <span class="acc-lbl" id="acc-lbl"></span>
+</div>
+
+<!-- Calibration instruction modal -->
+<div class="cal-overlay hidden" id="cal-modal">
+  <div class="cal-modal">
+    <h2><span class="icon">info</span>Electrode placement &amp; calibration</h2>
+
+    <!-- Shown when a model is already loaded -->
+    <div class="cal-has-model" id="cal-has-model">
+      <span class="icon" style="color:var(--warn);font-size:18px;flex-shrink:0">warning</span>
+      <span style="flex:1;font-size:.74rem;color:var(--on-sur-v)">A model is already loaded. Starting calibration will replace it.</span>
+      <button class="btn-lbl danger" id="cal-delete-model" style="flex-shrink:0">
+        <span class="icon">delete_forever</span>Delete model
+      </button>
+    </div>
+
+    <!-- Anatomy image + legend -->
+    <div class="cal-img-row">
+      <div class="cal-img-wrap">
+        <img src="/electrode-placement.png" alt="Left upper trapezius electrode placement" class="cal-img">
+      </div>
+      <div class="cal-legend">
+        <div class="cal-legend-title">Left upper trapezius</div>
+        <div class="cal-legend-item">
+          <span class="cal-dot cal-dot-red"></span>
+          <span><strong>Red area</strong> — upper trapezius muscle belly. Both signal electrodes must sit here.</span>
+        </div>
+        <div class="cal-legend-item">
+          <span class="cal-dot cal-dot-blue"></span>
+          <span><strong>Blue dots (A &amp; B)</strong> — signal electrodes. Place at 50% of the acromion→C7 line, 20 mm apart along the muscle fibres.</span>
+        </div>
+        <div class="cal-legend-item">
+          <span class="cal-dot cal-dot-black"></span>
+          <span><strong>Black dot (REF/GND)</strong> — ground electrode. Goes on a bony, muscle-free area: C7 spinous process, acromion, or wrist.</span>
+        </div>
+        <div class="cal-legend-links">
+          <a href="http://seniam.org/trapeziusdescendens.html" target="_blank" rel="noopener">SENIAM placement ↗</a>
+          <a href="https://lifesciencedb.jp/bp3d/?tp_ap=av%3D09051901%26iw%3D900%26ih%3D900%26bcl%3D797A7A%26cf%3D0%26hf%3D0%26model%3Dbp3d%26bv%3D3.0%26tn%3Dconventional%26dt%3D20121019123256%26cx%3D0%26cy%3D689.1042%26cz%3D1789.1531%26tx%3D0%26ty%3D-79.9748%26tz%3D1345.1251%26ux%3D0%26uy%3D-0.5%26uz%3D0.866%26zm%3D1.6%26cm%3DN%26oid001%3DFMA74657%26ocl001%3DF0D2A0%26osz001%3DH%26oop001%3D0.2%26orp001%3DS%26odcp001%3D0%26oid002%3DFMA55634%26ocl002%3DFFFFFF%26osz002%3DS%26oop002%3D1.0%26orp002%3DS%26odcp002%3D0%26oid003%3DFMA55635%26ocl003%3DFFFFFF%26osz003%3DS%26oop003%3D1.0%26orp003%3DSS%26odcp003%3D0%26oid004%3DFMA71222%26ocl004%3DFFFFFF%26osz004%3DS%26oop004%3D1.0%26orp004%3DS%26odcp004%3D0%26oid005%3DFMA7475%26ocl005%3DFFFFFF%26osz005%3DS%26oop005%3D1.0%26orp005%3DS%26odcp005%3D0%26oid006%3DFMA7477%26ocl006%3DFFFFFF%26osz006%3DS%26oop006%3D1.0%26orp006%3DS%26odcp006%3D0%26oid007%3DFMA7591%26ocl007%3DFFFFFF%26osz007%3DS%26oop007%3D1.0%26orp007%3DS%26odcp007%3D0%26oid008%3DFMA7476%26ocl008%3DFFFFFF%26osz008%3DS%26oop008%3D1.0%26orp008%3DS%26odcp008%3D0%26oid009%3DFMA13394%26ocl009%3DFFFFFF%26osz009%3DS%26oop009%3D1.0%26orp009%3DS%26odcp009%3D0%26oid010%3DFMA32556%26ocl010%3DC90303%26osz010%3DS%26oop010%3D1.0%26orp010%3DS%26odcp010%3D0%26oid011%3DFMA32555%26ocl011%3DC90303%26osz011%3DS%26oop011%3D1.0%26orp011%3DS%26odcp011%3D0%26oid012%3DFMA32557%26ocl012%3DC90303%26osz012%3DS%26oop012%3D1.0%26orp012%3DS%26odcp012%3D0%26dpl%3D0%26dpod%3D1%26dpol%3D0%26crd%3Dbp3d" target="_blank" rel="noopener">3D anatomy viewer ↗</a>
+        </div>
+        <div class="cal-legend-license">3D model: BodyParts3D © DBCLS, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a></div>
+      </div>
+    </div>
+
+    <div class="cal-steps">
+      <div class="cal-step step-relax">
+        <span class="icon cal-step-icon">arrow_downward</span>
+        <div class="cal-step-body">
+          <div class="cal-step-title">REST — head tilted LEFT</div>
+          <div class="cal-step-desc">Tilt your head gently to the <strong>left</strong> (ear toward left shoulder). Let the left shoulder drop naturally — do <em>not</em> raise the shoulder. Hold still and breathe out slowly. This mechanically shortens the left trapezius and produces the lowest EMG signal.</div>
+        </div>
+      </div>
+      <div class="cal-step step-tense">
+        <span class="icon cal-step-icon">arrow_upward</span>
+        <div class="cal-step-body">
+          <div class="cal-step-title">TENSE — shrug left + head right</div>
+          <div class="cal-step-desc">Shrug your <strong>left shoulder</strong> up toward your left ear. Rotate your head <strong>gently to the right</strong>. Light resistance from your right hand pressing down on the shoulder. 30–50% effort is enough — you don't need a maximum shrug.</div>
+        </div>
+      </div>
+      <div class="cal-step step-work">
+        <span class="icon cal-step-icon">laptop</span>
+        <div class="cal-step-body">
+          <div class="cal-step-title">What NeckQuest detects</div>
+          <div class="cal-step-desc">Normal desk work keeps the trapezius at ~2–3% of maximum — above the rest threshold. NeckQuest fires a Drop Quest when the muscle stays above rest for too long without a genuine gap.</div>
+        </div>
+      </div>
+    </div>
+    <div class="cal-footer">Calibration takes ~50 seconds. Follow the on-screen phases and hold each position still. Recalibrate if you re-apply the electrode patch.</div>
+    <div class="cal-modal-btns">
+      <button class="btn-lbl" id="cal-cancel"><span class="icon">close</span>Cancel</button>
+      <button class="btn-fill" id="cal-start"><span class="icon">play_arrow</span>Start Calibration</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+// ── Constants — match /live exactly ──────────────────────────────────────────
+const MAX         = 1;
+const SAMPLE_RATE = 500;
+const DISPLAY_S   = 4;
+const N           = SAMPLE_RATE * DISPLAY_S;   // 2000
+const TAXIS       = 15;
+const CH_COLORS   = ['--pri'];
+
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+// ── Buffers + queue (same as app.js) ─────────────────────────────────────
+const bufs       = Array.from({ length: MAX }, () => new Float32Array(N));
+let head         = 0;
+let filled       = 0;
+const queue      = [];
+let lastT        = null;
+const gapMarkers = [];   // head values at each stop→start boundary
+
+// ── Chart canvas setup ────────────────────────────────────────────────────
+const canvases    = [document.getElementById('canvas-L')];
+const ctxs        = canvases.map(c => c.getContext('2d'));
+const rmsEls      = [document.getElementById('rms-L')];
+const stateEls    = [document.getElementById('chst-L')];
+const chartColors = CH_COLORS.map(v => css(v));
+
+function resize() {
+  canvases.forEach(c => {
+    const r = c.parentElement.getBoundingClientRect();
+    c.width  = Math.max(1, Math.round(r.width));
+    c.height = Math.max(1, Math.round(r.height));
+  });
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── Draw — identical to /live's drawSignal ────────────────────────────────
+function drawSignal(idx) {
+  const ctx = ctxs[idx];
+  const buf = bufs[idx];
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  const SH = H - TAXIS;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Classification tint
+  const lbl = classifyActive ? lastLabels[idx] : null;
+  if (lbl === 'relax')    { ctx.fillStyle = 'rgba(76,175,80,.07)';  ctx.fillRect(0, 0, W, SH); }
+  if (lbl === 'contract') { ctx.fillStyle = 'rgba(244,67,54,.07)';  ctx.fillRect(0, 0, W, SH); }
+
+  // Time grid + labels
+  const filledS = filled / SAMPLE_RATE;
+  ctx.save();
+  ctx.font = `9px 'Roboto Mono', monospace`;
+  ctx.textBaseline = 'bottom';
+  for (let s = 1; s <= DISPLAY_S; s++) {
+    if (s > filledS + 0.05) continue;
+    const x = Math.round(W * (1 - s / DISPLAY_S));
+    ctx.globalAlpha = 0.28;
+    ctx.strokeStyle = css('--out-v');
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, SH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = css('--out');
+    ctx.textAlign = 'center';
+    ctx.fillText(`-${s}s`, x, H);
+  }
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = css('--out');
+  ctx.textAlign = 'right';
+  ctx.fillText('now', W - 2, H);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Center line
+  ctx.strokeStyle = css('--out-v');
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(0, SH / 2); ctx.lineTo(W, SH / 2); ctx.stroke();
+
+  // Signal — right-aligned
+  const n = filled;
+  if (n < 2) { if (stateEls[idx]) stateEls[idx].textContent = ''; return; }
+
+  ctx.strokeStyle = chartColors[idx];
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = W * (1 - (n - 1 - i) / N);
+    const v = Math.max(-1, Math.min(1, buf[(head - n + i + N * 4) % N]));
+    const y = SH - ((v + 1) / 2) * SH;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Gap markers — only in live/waveform view, not during classification
+  if (!classifyActive) for (const gh of gapMarkers) {
+    const back = (head - gh + N * 4) % N;
+    if (back === 0 || back > n) continue;
+    const gx = Math.round(W * (1 - back / N));
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(gx - 1, 0, 3, SH);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, SH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    const LW = 26, LH = 13;
+    ctx.fillStyle = 'rgba(0,0,0,0.60)';
+    ctx.fillRect(gx - LW / 2, 4, LW, LH);
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.font = `bold 8px 'Roboto Mono', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GAP', gx, 4 + LH / 2);
+    ctx.restore();
+  }
+
+  // RMS label
+  const rn = Math.min(100, n);
+  let s2 = 0;
+  for (let i = 0; i < rn; i++) s2 += buf[(head - rn + i + N * 4) % N] ** 2;
+  rmsEls[idx].textContent = Math.sqrt(s2 / rn).toFixed(4);
+
+  // State label
+  if (stateEls[idx]) {
+    if (lbl === 'relax')         { stateEls[idx].textContent = 'RELAX';    stateEls[idx].style.color = 'var(--ok)';  }
+    else if (lbl === 'contract') { stateEls[idx].textContent = 'CONTRACT'; stateEls[idx].style.color = 'var(--bad)'; }
+    else                         { stateEls[idx].textContent = ''; }
+  }
+}
+
+// ── Animation loop ─────────────────────────────────────────────────────────
+function frame(now) {
+  if (lastT === null) lastT = now;
+  const dt = Math.min(now - lastT, 80);
+  lastT = now;
+
+  const want   = Math.round(SAMPLE_RATE * dt / 1000);
+  const actual = Math.min(want, queue.length);
+  for (let j = 0; j < actual; j++) {
+    const v = queue.shift();
+    for (let i = 0; i < MAX; i++) bufs[i][head] = v[i] || 0;
+    head = (head + 1) % N;
+    if (filled < N) filled++;
+  }
+  // Cap queue to prevent latency accumulation
+  if (queue.length > 50) queue.splice(0, queue.length - 25);
+
+  if (mode === 'training' && actual > 0) {
+    updateRmsBars(rmsFromBuf(bufs[0], 80));
+  }
+
+  drawSignal(0);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ── DOM refs ──────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const recDot             = $('rec-dot');
+const recLbl             = $('rec-lbl');
+const panelNomodel       = $('panel-nomodel');
+const panelTraining      = $('panel-training');
+const panelActive        = $('panel-active');
+const panelDatasets      = $('panel-datasets');
+const datasetList        = $('dataset-list');
+const ptIcon             = $('pt-icon');
+const ptName             = $('pt-name');
+const ptDesc             = $('pt-desc');
+const ptTimer            = $('pt-timer');
+const ptProgress         = $('pt-progress');
+const ptTimeline         = $('pt-timeline');
+const rmsBarL            = $('rms-bar-L');
+const tlCircle           = $('tl-circle');
+const tlState            = $('tl-state');
+const tlSub              = $('tl-sub');
+const tlRight            = $('tl-right');
+const accLbl             = $('acc-lbl');
+const btnLive            = $('btn-live');
+const btnLiveLbl         = $('btn-live-lbl');
+const btnStopTrain       = $('btn-stop-train');
+const ptQuality          = $('pt-quality');
+const ptQDot             = $('pt-q-dot');
+const ptQTitle           = $('pt-q-title');
+const ptQRec             = $('pt-q-rec');
+const btnTrain           = $('btn-train');
+const calHasModel        = $('cal-has-model');
+const calDeleteModel     = $('cal-delete-model');
+const btnClassify        = $('btn-classify');
+const btnClassifyLbl     = $('btn-classify-lbl');
+const btnSaveAs          = $('btn-save-as');
+const btnLoadOpen        = $('btn-load-open');
+const loadWrap           = $('load-wrap');
+const calModal           = $('cal-modal');
+const calStart           = $('cal-start');
+const calCancel          = $('cal-cancel');
+const loadDropdown       = $('load-dropdown');
+const loadList           = $('load-list');
+const savedModelsNomodel = $('saved-models-nomodel');
+
+// ── State ─────────────────────────────────────────────────────────────────
+let mode           = 'nomodel';  // 'nomodel' | 'training' | 'active'
+let liveActive     = false;
+let classifyActive = false;
+let training       = false;
+let trainingAbort  = false;
+let savedModels    = [];
+let savedDatasets  = [];
+let lastLabels     = ['?'];
+let rmsMaxL        = 0.01;
+let warmupUntil    = 0;          // timestamp ms — suppress labels until normalisation buffer fills
+
+// ── Live WS (exactly like /live) ──────────────────────────────────────────
+let liveWs = null;
+let liveWsReconnect = null;
+
+function startLive() {
+  if (!NQ.device.requireOnline()) return;
+  liveActive = true;
+  if (filled > 0) {
+    gapMarkers.push(head);
+    if (gapMarkers.length > 30) gapMarkers.shift();
+  }
+  btnLive.className = 'btn-fill stop';
+  btnLive.querySelector('.icon').textContent = 'stop';
+  btnLiveLbl.textContent = 'Stop Live';
+  recDot.className = 'rec-dot off';
+  recLbl.textContent = 'connecting…';
+  openWs();
+}
+
+function stopLive() {
+  liveActive = false;
+  btnLive.className = 'btn-fill';
+  btnLive.querySelector('.icon').textContent = 'play_arrow';
+  btnLiveLbl.textContent = 'Start Live';
+  clearTimeout(liveWsReconnect);
+  if (liveWs) { liveWs.close(); liveWs = null; }
+  recDot.className = 'rec-dot off';
+  recLbl.textContent = 'stopped';
+}
+
+function openWs() {
+  if (liveWs) liveWs.close();
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  liveWs = new WebSocket(`${proto}//${location.host}/ws`);
+  liveWs.binaryType = 'arraybuffer';
+
+  liveWs.onopen = () => {
+    recDot.className = 'rec-dot on';
+    recLbl.textContent = 'live';
+  };
+
+  liveWs.onmessage = e => {
+    try {
+      const text = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data);
+      const j = JSON.parse(text);
+      for (const s of (j.samples || [])) queue.push(s.v || []);
+      recDot.className = 'rec-dot on';
+      recLbl.textContent = j.recording ? 'REC + live' : 'live';
+    } catch (_) {}
+  };
+
+  liveWs.onclose = () => {
+    recDot.className = 'rec-dot off';
+    if (liveActive) {
+      recLbl.textContent = 'reconnecting…';
+      liveWsReconnect = setTimeout(openWs, 1200);
+    } else {
+      recLbl.textContent = 'stopped';
+    }
+  };
+
+  liveWs.onerror = () => liveWs.close();
+}
+
+btnLive.addEventListener('click', () => {
+  if (liveActive) stopLive(); else startLive();
+});
+
+// ── Classify toggle ───────────────────────────────────────────────────────
+function startClassify() {
+  if (!NQ.device.requireOnline()) return;
+  // Auto-start live stream — classification needs the data feed
+  if (!liveActive) startLive();
+  classifyActive = true;
+  warmupUntil = Date.now() + 2500;  // 2.5 s for filter to stabilise
+  panelActive.classList.remove('hidden');
+  clearActiveBg();
+  tlState.textContent = 'WARMING UP';
+  tlSub.textContent   = 'Normalising signal… hold still.';
+  btnClassify.className = 'btn-fill stop';  // red, same as Stop Live
+  btnClassify.querySelector('.icon').textContent = 'stop';
+  btnClassifyLbl.textContent = 'Stop Classification';
+}
+
+function stopClassify() {
+  classifyActive = false;
+  panelActive.classList.add('hidden');
+  lastLabels = ['?'];
+  clearActiveBg();
+  btnClassify.className = 'btn-fill';      // blue, same as Start Live
+  btnClassify.querySelector('.icon').textContent = 'play_arrow';
+  btnClassifyLbl.textContent = 'Start Classification';
+  // Stop live stream together with classification
+  if (liveActive) stopLive();
+}
+
+btnClassify.addEventListener('click', () => {
+  if (classifyActive) stopClassify(); else startClassify();
+});
+
+// ── Mode ──────────────────────────────────────────────────────────────────
+function setMode(m) {
+  if (mode === m && m !== 'training') return;
+  mode = m;
+  panelNomodel .classList.toggle('hidden', m !== 'nomodel');
+  panelTraining.classList.toggle('hidden', m !== 'training');
+
+  // Train button visible in nomodel and active — hidden only during training
+  btnTrain   .classList.toggle('hidden', m === 'training');
+  btnSaveAs  .classList.toggle('hidden', m !== 'active');
+  btnClassify.classList.toggle('hidden', m !== 'active');
+  loadWrap   .classList.toggle('hidden', m === 'training');
+
+  if (m !== 'active') stopClassify();
+  loadDropdown.style.display = 'none';
+  if (m !== 'training') refreshDatasets();
+}
+
+function clearActiveBg() {
+  panelActive.classList.remove('st-relax','st-tense','st-wait');
+  panelActive.classList.add('st-wait');
+  tlCircle.className = 'tl-circle wait';
+  tlState.className  = 'tl-state wait'; tlState.textContent = 'WAITING';
+  tlSub.textContent  = 'LEFT TRAPEZIUS — classifying…';
+  tlRight.textContent = '';
+  lastLabels = ['?'];
+}
+
+// ── RMS helpers ───────────────────────────────────────────────────────────
+function rmsFromBuf(buf, n) {
+  let s2 = 0, cnt = Math.min(n, N);
+  for (let i = 0; i < cnt; i++) s2 += buf[(head - cnt + i + N * 4) % N] ** 2;
+  return Math.sqrt(s2 / Math.max(1, cnt));
+}
+
+function updateRmsBars(rL) {
+  rmsMaxL = Math.max(rmsMaxL * 0.997, rL);
+  rmsBarL.style.width = Math.min(rL / rmsMaxL * 100, 100) + '%';
+}
+
+// ── Classification status — single left trapezius ─────────────────────────
+function overallKey(L) {
+  if (L === 'relax')    return 'rest';
+  if (L === 'contract') return 'tense';
+  return null;
+}
+
+function applyOverall(key) {
+  panelActive.classList.remove('st-relax','st-tense','st-wait');
+  tlCircle.classList.remove('relax','tense','wait');
+  tlState.classList.remove('relax','tense','wait');
+  if (key === 'rest') {
+    panelActive.classList.add('st-relax');
+    tlCircle.classList.add('relax');
+    tlState.classList.add('relax'); tlState.textContent = 'RELAXED';
+    tlSub.textContent = 'Left trapezius at rest — good posture';
+  } else if (key === 'tense') {
+    panelActive.classList.add('st-tense');
+    tlCircle.classList.add('tense');
+    tlState.classList.add('tense'); tlState.textContent = 'TENSE';
+    tlSub.textContent = 'Left trapezius contracted';
+  } else {
+    panelActive.classList.add('st-wait');
+    tlCircle.classList.add('wait');
+    tlState.classList.add('wait'); tlState.textContent = 'WAITING';
+    tlSub.textContent = 'LEFT TRAPEZIUS — classifying…';
+  }
+}
+
+async function pollStatus() {
+  if (training) return;
+  try {
+    const r = await fetch('/classify/status', { signal: AbortSignal.timeout(900) });
+    if (!r.ok) return;
+    const s = await r.json();
+
+    // Switch mode only when it actually changes
+    if (mode !== 'training') {
+      const want = s.has_model ? 'active' : 'nomodel';
+      if (want !== mode) setMode(want);
+    }
+
+    if (s.has_model && classifyActive) {
+      // Suppress display during warmup — normalisation buffer hasn't stabilised yet
+      if (Date.now() < warmupUntil) return;
+
+      lastLabels[0] = s.label_L || '?';
+      applyOverall(overallKey(s.label_L));
+      const info = s.model_info || {};
+      const d = info['L'];
+      if (d?.ok) {
+        const accTxt = `acc ${(d.acc * 100).toFixed(0)}%`;
+        accLbl.textContent = `${accTxt} · ${d.windows} win`;
+        accLbl.className = 'acc-lbl good';
+        tlRight.textContent = accTxt;
+      }
+    }
+  } catch (_) {}
+}
+setInterval(pollStatus, 400);
+
+// ── Saved models ──────────────────────────────────────────────────────────
+async function refreshModels() {
+  try { const j = await (await fetch('/classify/models')).json(); savedModels = j.models || []; }
+  catch (_) { savedModels = []; }
+  renderSavedModels();
+}
+
+function renderSavedModels() {
+  savedModelsNomodel.innerHTML = '';
+  if (!savedModels.length) {
+    savedModelsNomodel.innerHTML = '<span class="no-models-txt">no saved models</span>';
+  } else {
+    savedModels.forEach(name => {
+      const c = document.createElement('button');
+      c.className = 'model-chip';
+      c.innerHTML = `<span class="icon">folder_open</span>${name}`;
+      c.onclick = () => loadModel(name);
+      savedModelsNomodel.appendChild(c);
+    });
+  }
+  loadList.innerHTML = '';
+  if (!savedModels.length) {
+    loadList.innerHTML = '<div class="load-item" style="color:var(--out);cursor:default">no saved models</div>';
+  } else {
+    savedModels.forEach(name => {
+      const d = document.createElement('div');
+      d.className = 'load-item';
+      d.textContent = name;
+      d.onclick = () => { loadDropdown.style.display = 'none'; loadModel(name); };
+      loadList.appendChild(d);
+    });
+  }
+}
+
+// ── Saved datasets ────────────────────────────────────────────────────────
+async function refreshDatasets() {
+  try { const j = await (await fetch('/classify/datasets')).json(); savedDatasets = j.datasets || []; }
+  catch (_) { savedDatasets = []; }
+  renderDatasets();
+}
+
+function fmtDatasetTs(ts) {
+  // ts: "2026-06-27T14:30:00"
+  const m = ts.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return ts;
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[+m[2]-1]} ${+m[3]} · ${m[4]}:${m[5]}`;
+}
+
+function renderDatasets() {
+  const visible = mode !== 'training' && savedDatasets.length > 0;
+  panelDatasets.classList.toggle('hidden', !visible);
+  datasetList.innerHTML = '';
+  savedDatasets.forEach(ds => {
+    const acc = ds.result?.L?.ok ? Math.round(ds.result.L.acc * 100) : null;
+    const btn = document.createElement('button');
+    btn.className = 'model-chip';
+    btn.title = `${ds.samples} samples${acc !== null ? ' · ' + acc + '% acc' : ''}`;
+    btn.innerHTML =
+      `<span class="icon" style="font-size:12px">history</span>${fmtDatasetTs(ds.ts)}` +
+      (acc !== null ? `<span style="color:var(--ok);font-size:.6rem;margin-left:3px">${acc}%</span>` : '');
+    btn.onclick = () => trainFromDataset(ds.name);
+    datasetList.appendChild(btn);
+  });
+}
+
+async function trainFromDataset(name) {
+  if (!confirm(`Re-train on dataset "${name}"?\nThis replaces the current model.`)) return;
+  accLbl.textContent = 'loading…'; accLbl.className = 'acc-lbl';
+  try {
+    const j = await (await fetch('/classify/datasets/train', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })).json();
+    if (j.ok) {
+      const d        = j.result?.L;
+      const accPct   = d?.ok ? Math.round(d.acc * 100) : null;
+      const wins     = d?.ok ? d.windows   : 0;
+      const quality  = d?.ok ? (d.quality  || 'ok') : 'bad';
+      const rmsRatio = d?.ok ? (d.rms_ratio ?? '?') : '?';
+      accLbl.textContent = accPct !== null ? `acc ${accPct}% · ${wins} win` : 'error';
+      accLbl.className   = 'acc-lbl ' + (d?.ok ? (quality === 'good' ? 'good' : '') : 'bad');
+      if (d?.ok) {
+        playTrainingComplete(true);
+        setMode('active');
+        refreshModels();
+        // Brief quality alert for dataset retrain (no panel open)
+        const msg = quality === 'good'
+          ? `✓ ${accPct}% accuracy — signal quality GOOD (ratio ${rmsRatio}×)`
+          : quality === 'ok'
+          ? `⚠ ${accPct}% accuracy — signal quality FAIR (ratio ${rmsRatio}×)\nConsider better electrode contact and retraining.`
+          : `✗ ${accPct}% accuracy — signal quality POOR (ratio ${rmsRatio}×)\nElectrode contact was weak in this session.`;
+        alert(msg);
+        startClassify();
+      }
+      else alert('Training failed: ' + (d?.error || 'unknown error'));
+    } else {
+      alert('Error: ' + j.error);
+    }
+  } catch (e) { alert('Error: ' + e); }
+}
+
+async function loadModel(name) {
+  try {
+    const j = await (await fetch('/classify/model/load', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })).json();
+    if (j.ok) { accLbl.textContent = `loaded: ${name}`; accLbl.className = 'acc-lbl good'; setMode('active'); }
+    else alert('Load failed: ' + j.error);
+  } catch (e) { alert('Error: ' + e); }
+}
+
+btnLoadOpen.addEventListener('click', e => {
+  e.stopPropagation(); refreshModels();
+  loadDropdown.style.display = loadDropdown.style.display === 'none' ? '' : 'none';
+});
+
+// ── Save ──────────────────────────────────────────────────────────────────
+btnSaveAs.addEventListener('click', async () => {
+  const name = prompt('Save model as:', 'session_' + new Date().toISOString().slice(0, 10));
+  if (!name) return;
+  try {
+    const j = await (await fetch('/classify/model/save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })).json();
+    if (j.ok) { accLbl.textContent = `saved as "${j.name}"`; accLbl.className = 'acc-lbl good'; refreshModels(); }
+    else alert('Save failed: ' + j.error);
+  } catch (e) { alert('Error: ' + e); }
+});
+
+// ── Audio feedback (shared with Holter via NQ.sound) ──────────────────────
+function playTrainingComplete(ok) { NQ.sound.complete(ok); }
+function playPhaseSound(typeKey)   { NQ.sound.phase(typeKey); }
+
+// ── Training phases — single left upper trapezius ─────────────────────────
+// [typeKey, labelL, labelR, dur_ms, displayName, shortName, icon, desc]
+const PHASES = [
+  ['ready',    'transition', null,    3000,  'GET READY',         'PREP',  'self_improvement', 'NOT recorded — move freely. Sit naturally, sensors warming up. Nothing to hold yet.'],
+  ['relax',    'relax',      'relax', 10000, 'RELAX — HEAD LEFT', 'RELAX', 'arrow_downward',   'RECORDED. Tilt head gently to the LEFT (ear toward left shoulder). Left shoulder drops naturally. Hold still and breathe out slowly.'],
+  ['ready',    'transition', null,    3000,  'BREAK',             'BREAK', 'self_improvement', 'NOT recorded — move freely. Return head to neutral. Prepare to shrug your left shoulder.'],
+  ['contract', 'contract',   null,    8000,  'SHRUG LEFT',        'SHRUG', 'arrow_upward',     'RECORDED. Shrug LEFT shoulder up toward your left ear. Rotate head gently to the RIGHT. Light resistance with your right hand. Hold firmly.'],
+  ['ready',    'transition', null,    2000,  'BREAK',             'BREAK', 'self_improvement', 'NOT recorded — move freely. Relax and return to neutral. Next: relax phase again.'],
+  ['relax',    'relax',      'relax', 10000, 'RELAX — HEAD LEFT', 'RELAX', 'arrow_downward',   'RECORDED. Head to the LEFT again. Left shoulder dropped. Breathe out and hold still.'],
+  ['ready',    'transition', null,    2000,  'BREAK',             'BREAK', 'self_improvement', 'NOT recorded — move freely. Relax and return to neutral. One final shrug coming up.'],
+  ['contract', 'contract',   null,    8000,  'SHRUG LEFT',        'SHRUG', 'arrow_upward',     'RECORDED. Final shrug: left shoulder up, head rotated right. Hold until timer ends.'],
+];
+
+let tileEls    = [];
+let tileFills  = [];  // references to .tl-bar-fill per tile
+
+function buildTimeline() {
+  ptTimeline.innerHTML = ''; tileEls = []; tileFills = [];
+  PHASES.forEach(([typeKey,,, dur,, shortName, icon], i) => {
+    const tile = document.createElement('div');
+    tile.className = `tl-tile tl-${typeKey} tl-future`;
+    tile.innerHTML =
+      `<span class="icon tl-icon">${icon}</span>` +
+      `<span class="tl-name">${shortName}</span>` +
+      `<span class="tl-dur">${dur/1000}s</span>` +
+      `<div class="tl-bar"><div class="tl-bar-fill"></div></div>`;
+    ptTimeline.appendChild(tile);
+    tileEls.push(tile);
+    tileFills.push(tile.querySelector('.tl-bar-fill'));
+  });
+  setTimelineCurrent(0);
+}
+
+function setTimelineCurrent(idx) {
+  tileEls.forEach((el, i) => {
+    el.classList.remove('tl-done','tl-current','tl-future');
+    if (i < idx) el.classList.add('tl-done');
+    else if (i === idx) el.classList.add('tl-current');
+    else { el.classList.add('tl-future'); if (tileFills[i]) tileFills[i].style.width = '0%'; }
+  });
+  if (tileEls[idx]) tileEls[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+const TYPE_CLS = { ready:'ready', relax:'relax', contract:'contract', left:'left', right:'right' };
+
+function sleep(ms) {
+  return new Promise(resolve => {
+    const t = setTimeout(resolve, ms);
+    const iv = setInterval(() => { if (trainingAbort) { clearTimeout(t); clearInterval(iv); resolve(); } }, 40);
+    setTimeout(() => clearInterval(iv), ms + 100);
+  });
+}
+
+async function runPhase(idx, [typeKey, labelL, labelR, dur, name,, icon, desc]) {
+  if (trainingAbort) return;
+  playPhaseSound(typeKey);
+  ptIcon.textContent = icon;
+  ptIcon.className = 'icon pt-phase-icon ' + (TYPE_CLS[typeKey] || 'ready');
+  ptName.textContent = name;
+  ptName.className = 'pt-phase-name ' + (TYPE_CLS[typeKey] || 'ready');
+  ptDesc.textContent = desc;
+  ptProgress.textContent = `step ${idx + 1} / ${PHASES.length}`;
+  setTimelineCurrent(idx);
+
+  // Always send label — 'transition' phases excluded by make_windows on the server
+  await fetch('/classify/cal', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'label', label_L: labelL }),
+  }).catch(() => {});
+
+  const fill  = tileFills[idx];
+  const start = Date.now();
+  const iv = setInterval(() => {
+    if (trainingAbort) return;
+    const el = Date.now() - start;
+    const pct = Math.min(el / dur * 100, 100);
+    ptTimer.textContent = Math.max(0, Math.ceil((dur - el) / 1000)) + 's';
+    if (fill) fill.style.width = pct + '%';
+  }, 80);
+  await sleep(dur);
+  clearInterval(iv);
+  if (fill) fill.style.width = '100%';
+}
+
+function showQualityResult(quality, accPct, rmsRatio, wins) {
+  const TITLES = {
+    good: `SIGNAL QUALITY: GOOD — ${accPct}% accuracy`,
+    ok:   `SIGNAL QUALITY: FAIR — ${accPct}% accuracy`,
+    bad:  `SIGNAL QUALITY: POOR — ${accPct}% accuracy`,
+  };
+  const RECS = {
+    good: `Classifier is reliable (${wins} windows, signal ratio ${rmsRatio}×).\nStarting classification…`,
+    ok:   `Classifier will work but may be unreliable (signal ratio ${rmsRatio}×).\n⚑ Better contact will improve accuracy — clean skin, press electrode firmly, retrain.`,
+    bad:  `Signal barely differs between rest and contraction (ratio ${rmsRatio}×).\n⚑ Clean skin with alcohol wipe and let it dry\n⚑ Press electrode firmly onto the muscle belly\n⚑ Place GND electrode on C7 (base of neck) or wrist bone\n⚑ Retrain after fixing electrode placement`,
+  };
+  ptQDot.className   = `pt-q-dot ${quality}`;
+  ptQTitle.className = `pt-q-title ${quality}`;
+  ptQTitle.textContent = TITLES[quality];
+  ptQRec.textContent   = RECS[quality];
+  ptQuality.classList.remove('hidden');
+}
+
+async function runTraining() {
+  training = true; trainingAbort = false;
+  rmsMaxL = 0.01;
+  ptQuality.classList.add('hidden');
+  buildTimeline();
+  setMode('training');
+  accLbl.textContent = '';
+
+  // Auto-start live if not already running
+  if (!liveActive) startLive();
+
+  await fetch('/classify/cal', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'start' }),
+  }).catch(() => {});
+
+  for (let i = 0; i < PHASES.length; i++) {
+    if (trainingAbort) break;
+    await runPhase(i, PHASES[i]);
+  }
+
+  const calStopResp = await fetch('/classify/cal', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'stop' }),
+  }).then(r => r.json()).catch(() => ({}));
+
+  const dsName    = calStopResp.dataset || '';
+  const dsSamples = calStopResp.samples || 0;
+
+  if (!trainingAbort) {
+    tileEls.forEach(el => { el.classList.remove('tl-current','tl-future'); el.classList.add('tl-done'); });
+    ptIcon.textContent = 'save'; ptIcon.className = 'icon pt-phase-icon ready';
+    ptName.textContent = 'DATASET SAVED'; ptName.className = 'pt-phase-name ready';
+    ptDesc.textContent = `${dsSamples} samples captured · session "${dsName}" · fitting model now…`;
+    ptTimer.textContent = ''; ptProgress.textContent = 'training…';
+
+    try {
+      const j = await (await fetch('/classify/train', { method: 'POST' })).json();
+      training = false;  // clear BEFORE setMode so pollStatus race is harmless
+      if (j.ok) {
+        const res  = j.result || {};
+        const d    = res['L'];
+        const ok   = d?.ok ?? false;
+        const accPct   = ok ? Math.round(d.acc * 100)  : null;
+        const wins     = ok ? d.windows                : 0;
+        const quality  = ok ? (d.quality  || 'ok')     : 'bad';
+        const rmsRatio = ok ? (d.rms_ratio ?? '?')     : '?';
+
+        playTrainingComplete(ok);
+
+        // Phase row: summary line
+        ptIcon.textContent = ok ? 'model_training' : 'error';
+        ptIcon.className   = 'icon pt-phase-icon ' + (ok ? 'ready' : 'contract');
+        ptName.textContent = ok ? `TRAINED — ${accPct}%` : 'TRAINING FAILED';
+        ptName.className   = 'pt-phase-name ' + (ok ? 'ready' : 'contract');
+        ptDesc.textContent = ok ? `${wins} windows · dataset "${dsName}"` : (d?.error || 'Unknown error');
+        ptTimer.textContent = ''; ptProgress.textContent = '';
+
+        accLbl.textContent = accPct !== null ? `acc ${accPct}% · ${wins} win` : 'error';
+        accLbl.className   = 'acc-lbl ' + (ok ? (quality === 'good' ? 'good' : '') : 'bad');
+
+        // Traffic light quality panel
+        if (ok) showQualityResult(quality, accPct, rmsRatio, wins);
+
+        // Delay before auto-switching: longer so user can read the recommendation
+        const delay = quality === 'good' ? 1800 : quality === 'ok' ? 2800 : 4000;
+        await sleep(delay);
+        setMode('active');
+        refreshModels();
+        refreshDatasets();
+        startClassify();
+      } else {
+        playTrainingComplete(false);
+        alert('Training failed: ' + j.error);
+        setMode('nomodel');
+      }
+    } catch (e) { training = false; alert('Error: ' + e); setMode('nomodel'); }
+  } else {
+    training = false;
+    setMode('nomodel');
+  }
+}
+
+function showCalModal() {
+  if (!NQ.device.requireOnline()) return;
+  document.body.appendChild(calModal); // escape overflow:hidden stacking context
+  calHasModel.style.display = mode === 'active' ? 'flex' : 'none';
+  calModal.classList.remove('hidden');
+}
+function hideCalModal() { calModal.classList.add('hidden'); }
+
+btnTrain.addEventListener('click', showCalModal);
+document.addEventListener('click', () => { loadDropdown.style.display = 'none'; });
+
+calDeleteModel.addEventListener('click', async () => {
+  if (!confirm('Delete current model?')) return;
+  await fetch('/classify/model', { method: 'DELETE' }).catch(() => {});
+  accLbl.textContent = ''; lastLabels = ['?'];
+  hideCalModal();
+  setMode('nomodel'); refreshModels();
+});
+
+calCancel   .addEventListener('click', hideCalModal);
+calStart    .addEventListener('click', () => { NQ.sound.unlock(); hideCalModal(); runTraining(); });
+calModal    .addEventListener('click', e => { if (e.target === calModal) hideCalModal(); });
+btnStopTrain.addEventListener('click', () => { trainingAbort = true; });
+
+// ── Electrode image — hover zoom + click to open ──────────────────────────
+(function () {
+  const wrap = document.querySelector('.cal-img-wrap');
+  const img  = document.querySelector('.cal-img');
+  if (!wrap || !img) return;
+  const SCALE = 2.8;
+  wrap.addEventListener('mousemove', e => {
+    const r = wrap.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width  * 100).toFixed(1);
+    const y = ((e.clientY - r.top)  / r.height * 100).toFixed(1);
+    img.style.transformOrigin = `${x}% ${y}%`;
+  });
+  wrap.addEventListener('mouseenter', () => { img.style.transform = `scale(${SCALE})`; });
+  wrap.addEventListener('mouseleave', () => { img.style.transform = ''; img.style.transformOrigin = 'center center'; });
+  wrap.addEventListener('click', () => { window.open('/electrode-placement.png', '_blank'); });
+})();
+
+// ── Init ──────────────────────────────────────────────────────────────────
+refreshModels();
+refreshDatasets();
+setMode('nomodel');
+pollStatus();
+
+})();
+</script>
+<script>fetch("/version.json").then(r=>r.json()).then(d=>{var el=document.getElementById("ver-fw");if(el)el.textContent=d.web;}).catch(()=>{});</script>
+</body>
+</html>

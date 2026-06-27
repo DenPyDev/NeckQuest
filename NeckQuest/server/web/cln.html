@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Cache Nuke</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/training-shared.js"></script>
+<style>
+.page{display:flex;flex-direction:column;align-items:center;padding:28px 20px 48px}
+.card{width:100%;max-width:520px;background:var(--sur-c);border:1px solid var(--out-v);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+.card-title{font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:var(--pri);font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+.card-title .icon{font-size:16px}
+.card-desc{font-size:.72rem;color:var(--on-sur-v);margin-bottom:14px;line-height:1.5}
+.nuke-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;background:#93000A;color:#FFDAD6;border:none;border-radius:12px;font:600 .85rem 'Roboto',sans-serif;cursor:pointer;transition:opacity .15s;width:100%;justify-content:center}
+.nuke-btn:hover{opacity:.85}
+.nuke-btn:disabled{opacity:.4;cursor:default}
+.nuke-btn .icon{font-size:18px}
+.nuke-log{font-size:.72rem;font-family:'Roboto Mono',monospace;line-height:1.8;margin-top:12px;min-height:0;white-space:pre-wrap;color:var(--on-sur-v)}
+.nuke-log .ok{color:var(--pri)}.nuke-log .err{color:var(--bad)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="/"><span class="icon">home</span>Device Home</a>
+  <a href="/live"><span class="icon">sensors</span>Live</a>
+  <a href="/holter"><span class="icon">history</span>Holter</a>
+  <a href="/live-classify"><span class="icon">model_training</span>Live Classify</a>
+  <a href="/help"><span class="icon">help_outline</span>Help<span id="ver-fw" class="nav-ver"></span></a>
+</nav>
+<script>(function(){var a=[].slice.call(document.querySelectorAll('.nav a')).filter(function(x){return x.getAttribute('href')===location.pathname})[0]||document.querySelector('.nav a');if(a)a.classList.add('active');})();</script>
+
+<div class="topbar"><div class="title"><span class="icon">delete_sweep</span>CACHE NUKE</div></div>
+
+<main class="page">
+<div class="card">
+  <div class="card-title"><span class="icon">delete_forever</span>Browser Cache</div>
+  <div class="card-desc">Clears Cache Storage, Service Workers, localStorage, sessionStorage, and IndexedDB — then reloads the page. Use this if the UI looks stale after a firmware or server update.</div>
+  <button class="nuke-btn" id="nuke-btn" onclick="nuke()">
+    <span class="icon">delete_forever</span>Destroy Cache
+  </button>
+  <div class="nuke-log" id="nuke-log"></div>
+</div>
+</main>
+
+<script>
+fetch('/version.json').then(r=>r.json()).then(d=>{
+  var el=document.getElementById('ver-fw');
+  if(el) el.textContent=d.web;
+}).catch(()=>{});
+
+async function nuke() {
+  const btn = document.getElementById('nuke-btn');
+  const log = document.getElementById('nuke-log');
+  btn.disabled = true;
+  log.innerHTML = '';
+
+  function line(text, cls) {
+    const s = document.createElement('span');
+    if (cls) s.className = cls;
+    s.textContent = text + '\n';
+    log.appendChild(s);
+  }
+
+  try {
+    const keys = await caches.keys();
+    if (!keys.length) { line('Cache Storage: empty'); }
+    else { for (const k of keys) { await caches.delete(k); line('Cache Storage deleted: ' + k, 'ok'); } }
+  } catch(e) { line('Cache Storage: ' + e.message, 'err'); }
+
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    if (!regs.length) { line('Service Workers: none'); }
+    else { for (const r of regs) { await r.unregister(); line('Service Worker unregistered: ' + (r.scope || '?'), 'ok'); } }
+  } catch(e) { line('Service Workers: ' + e.message, 'err'); }
+
+  try {
+    const n = localStorage.length;
+    localStorage.clear();
+    line('localStorage: ' + n + ' key' + (n === 1 ? '' : 's') + ' removed' + (n ? '' : ' (was empty)'), n ? 'ok' : '');
+  } catch(e) { line('localStorage: ' + e.message, 'err'); }
+
+  try {
+    const n = sessionStorage.length;
+    sessionStorage.clear();
+    line('sessionStorage: ' + n + ' key' + (n === 1 ? '' : 's') + ' removed' + (n ? '' : ' (was empty)'), n ? 'ok' : '');
+  } catch(e) { line('sessionStorage: ' + e.message, 'err'); }
+
+  try {
+    const dbs = await indexedDB.databases();
+    if (!dbs.length) { line('IndexedDB: empty'); }
+    else { for (const db of dbs) { indexedDB.deleteDatabase(db.name); line('IndexedDB deleted: ' + db.name, 'ok'); } }
+  } catch(e) { line('IndexedDB: ' + e.message, 'err'); }
+
+  line('');
+  line('Done. Reloading…', 'ok');
+  btn.disabled = false;
+  setTimeout(() => location.reload(true), 800);
+}
+</script>
+</body>
+</html>

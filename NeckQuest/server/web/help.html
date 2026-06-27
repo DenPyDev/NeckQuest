@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Help</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/training-shared.js"></script>
+<style>
+.page{display:flex;flex-direction:column;align-items:center;padding:28px 20px 48px}
+.card{width:100%;max-width:520px;background:var(--sur-c);border:1px solid var(--out-v);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+.card-title{font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:var(--pri);font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+.card-title .icon{font-size:16px}
+.ver-row{display:flex;flex-direction:column;gap:6px}
+.ver-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--out-v)}
+.ver-item:last-child{border-bottom:none}
+.ver-lbl{font-size:.72rem;color:var(--on-sur-v)}
+.ver-val{font-size:.82rem;font-weight:500;font-family:'Roboto Mono',monospace;color:var(--on-sur)}
+
+/* Cache nuke button */
+.nuke-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;background:#93000A;color:#FFDAD6;border:none;border-radius:12px;font:600 .85rem 'Roboto',sans-serif;cursor:pointer;transition:opacity .15s;width:100%;justify-content:center;margin-top:4px}
+.nuke-btn:hover{opacity:.85}
+.nuke-btn:disabled{opacity:.4;cursor:default}
+.nuke-btn .icon{font-size:18px}
+.nuke-log{font-size:.72rem;font-family:'Roboto Mono',monospace;line-height:1.8;margin-top:10px;min-height:0;white-space:pre-wrap;color:var(--on-sur-v)}
+.nuke-log .ok{color:var(--pri)}.nuke-log .err{color:var(--bad)}
+
+/* Electrode guide */
+.cal-img-row{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+@media(max-width:540px){.cal-img-row{flex-direction:column}}
+.cal-img-wrap{flex-shrink:0;width:160px;overflow:hidden;border-radius:10px;cursor:zoom-in}
+.cal-img{width:100%;border-radius:10px;border:1px solid var(--out-v);display:block;transform-origin:center;transition:transform .12s ease}
+.cal-legend{flex:1;display:flex;flex-direction:column;gap:6px}
+.cal-legend-title{font-size:.78rem;font-weight:700;color:var(--on-sur)}
+.cal-legend-item{display:flex;align-items:flex-start;gap:8px;font-size:.7rem;color:var(--on-sur-v);line-height:1.4}
+.cal-legend-item strong{color:var(--on-sur)}
+.cal-dot{flex-shrink:0;width:10px;height:10px;border-radius:50%;margin-top:3px}
+.cal-dot-red{background:#C90303}.cal-dot-blue{background:#1565C0}.cal-dot-black{background:#222;border:1px solid #666}
+.cal-step{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--out-v);margin-bottom:8px}
+.cal-step:last-child{margin-bottom:0}
+.cal-step.step-relax{border-color:rgba(76,175,80,.35);background:rgba(76,175,80,.06)}
+.cal-step.step-tense{border-color:rgba(244,67,54,.35);background:rgba(244,67,54,.06)}
+.cal-step.step-work {border-color:rgba(177,203,242,.25);background:rgba(177,203,242,.04)}
+.cal-step .icon{font-size:20px;flex-shrink:0;margin-top:1px}
+.cal-step.step-relax .icon{color:var(--ok)}.cal-step.step-tense .icon{color:var(--bad)}.cal-step.step-work .icon{color:var(--sec)}
+.cal-step-body{}
+.cal-step-title{font-size:.8rem;font-weight:700;color:var(--on-sur);margin-bottom:3px}
+.cal-step-desc{font-size:.72rem;color:var(--on-sur-v);line-height:1.4}
+.cal-step-desc strong{color:var(--on-sur)}
+.ext-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.ext-links a{font-size:.72rem;color:var(--pri)}
+.cal-license{font-size:.6rem;color:var(--out);margin-top:6px}
+.cal-license a{color:var(--out)}
+
+/* Quick links */
+.qlink{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;background:var(--sur-hi);border:1px solid var(--out-v);text-decoration:none;color:var(--on-sur);margin-bottom:8px;transition:border-color .15s}
+.qlink:last-child{margin-bottom:0}
+.qlink:hover{border-color:var(--pri)}
+.qlink .icon{font-size:20px;color:var(--pri)}
+.qlink-body{display:flex;flex-direction:column;gap:1px}
+.qlink-title{font-size:.82rem;font-weight:500}
+.qlink-sub{font-size:.66rem;color:var(--on-sur-v)}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="/"><span class="icon">home</span>Device Home</a>
+  <a href="/live"><span class="icon">sensors</span>Live</a>
+  <a href="/holter"><span class="icon">history</span>Holter</a>
+  <a href="/live-classify"><span class="icon">model_training</span>Live Classify</a>
+  <a href="/help"><span class="icon">help_outline</span>Help<span id="ver-fw" class="nav-ver"></span></a>
+</nav>
+<script>(function(){var a=[].slice.call(document.querySelectorAll('.nav a')).filter(function(x){return x.getAttribute('href')===location.pathname})[0]||document.querySelector('.nav a');if(a)a.classList.add('active');})();</script>
+
+<div class="topbar"><div class="title"><span class="icon">help_outline</span>HELP</div></div>
+
+<main class="page">
+
+<!-- Version card -->
+<div class="card">
+  <div class="card-title"><span class="icon">info</span>Version</div>
+  <div class="ver-row">
+    <div class="ver-item"><span class="ver-lbl">Web UI</span><span class="ver-val" id="v-web">…</span></div>
+    <div class="ver-item"><span class="ver-lbl">Firmware</span><span class="ver-val" id="v-fw">…</span></div>
+  </div>
+</div>
+
+<!-- Cache card -->
+<div class="card">
+  <div class="card-title"><span class="icon">delete_sweep</span>Browser Cache</div>
+  <div style="font-size:.72rem;color:var(--on-sur-v);margin-bottom:10px">Clears Cache Storage, Service Workers, localStorage, sessionStorage, IndexedDB — then reloads the page.</div>
+  <button class="nuke-btn" id="nuke-btn" onclick="nuke()">
+    <span class="icon">delete_forever</span>Destroy Cache
+  </button>
+  <div class="nuke-log" id="nuke-log"></div>
+</div>
+
+<!-- Electrode placement card -->
+<div class="card">
+  <div class="card-title"><span class="icon">sensors</span>Electrode Placement — Upper Trapezius</div>
+  <div class="cal-img-row">
+    <div class="cal-img-wrap" id="img-wrap">
+      <img src="/electrode-placement.png" alt="Left upper trapezius electrode placement" class="cal-img" id="cal-img">
+    </div>
+    <div class="cal-legend">
+      <div class="cal-legend-title">Left upper trapezius</div>
+      <div class="cal-legend-item"><span class="cal-dot cal-dot-red"></span><span><strong>Red area</strong> — upper trapezius muscle belly. Both signal electrodes go here.</span></div>
+      <div class="cal-legend-item"><span class="cal-dot cal-dot-blue"></span><span><strong>Blue dots (A &amp; B)</strong> — signal electrodes. At 50% of acromion→C7 line, 20 mm apart along muscle fibres.</span></div>
+      <div class="cal-legend-item"><span class="cal-dot cal-dot-black"></span><span><strong>Black dot (REF/GND)</strong> — ground electrode. Bony area: C7 spinous process, acromion, or wrist.</span></div>
+      <div class="ext-links">
+        <a href="http://seniam.org/trapeziusdescendens.html" target="_blank" rel="noopener">SENIAM standard ↗</a>
+        <a href="/electrode-placement.png" target="_blank">Full image ↗</a>
+      </div>
+      <div class="cal-license">3D model: BodyParts3D © DBCLS, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a></div>
+    </div>
+  </div>
+  <div class="cal-step step-relax">
+    <span class="icon">arrow_downward</span>
+    <div class="cal-step-body">
+      <div class="cal-step-title">REST — head tilted LEFT</div>
+      <div class="cal-step-desc">Tilt head gently to the <strong>left</strong> (ear toward left shoulder). Let the shoulder drop naturally — do <em>not</em> raise it. Hold still and breathe out. This mechanically shortens the trapezius → lowest EMG signal.</div>
+    </div>
+  </div>
+  <div class="cal-step step-tense">
+    <span class="icon">arrow_upward</span>
+    <div class="cal-step-body">
+      <div class="cal-step-title">TENSE — shrug left + head right</div>
+      <div class="cal-step-desc">Shrug <strong>left shoulder</strong> up toward left ear. Rotate head <strong>gently to the right</strong>. Light resistance from right hand pressing down on shoulder. 30–50% effort — no need for a maximum shrug.</div>
+    </div>
+  </div>
+  <div class="cal-step step-work">
+    <span class="icon">laptop</span>
+    <div class="cal-step-body">
+      <div class="cal-step-title">What NeckQuest detects</div>
+      <div class="cal-step-desc">Normal desk work keeps the trapezius at ~2–3% of maximum — above the rest threshold. NeckQuest fires a Drop Quest when the muscle stays elevated too long without a genuine bilateral rest gap.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick links card -->
+<div class="card">
+  <div class="card-title"><span class="icon">link</span>Quick Links</div>
+  <a class="qlink" href="/"><span class="icon">home</span><div class="qlink-body"><span class="qlink-title">Device Home</span><span class="qlink-sub">Status, memory, file management</span></div></a>
+  <a class="qlink" href="/live"><span class="icon">monitor_heart</span><div class="qlink-body"><span class="qlink-title">Live Monitor</span><span class="qlink-sub">Real-time EMG chart</span></div></a>
+  <a class="qlink" href="/live-classify"><span class="icon">model_training</span><div class="qlink-body"><span class="qlink-title">Live Classify</span><span class="qlink-sub">Train and run the EMG classifier live</span></div></a>
+  <a class="qlink" href="/holter"><span class="icon">history</span><div class="qlink-body"><span class="qlink-title">Holter</span><span class="qlink-sub">Long-term recording review</span></div></a>
+  <a class="qlink" href="/cln"><span class="icon">cleaning_services</span><div class="qlink-body"><span class="qlink-title">Cache Nuke</span><span class="qlink-sub">Full-page cache destroyer — /cln</span></div></a>
+  <a class="qlink" href="/v"><span class="icon">tag</span><div class="qlink-body"><span class="qlink-title">Version (plain text)</span><span class="qlink-sub">GET /v</span></div></a>
+</div>
+
+</main>
+
+<script>
+fetch('/version.json').then(r=>r.json()).then(d=>{
+  document.getElementById('v-web').textContent = d.web;
+  document.getElementById('v-fw').textContent  = d.fw;
+  var nav = document.getElementById('ver-fw');
+  if(nav) nav.textContent = d.web;
+}).catch(()=>{});
+
+async function nuke() {
+  const btn = document.getElementById('nuke-btn');
+  const log = document.getElementById('nuke-log');
+  btn.disabled = true;
+  log.innerHTML = '';
+  function line(text, cls) {
+    const s = document.createElement('span');
+    if(cls) s.className = cls;
+    s.textContent = text + '\n';
+    log.appendChild(s);
+  }
+  try {
+    const keys = await caches.keys();
+    if(!keys.length) { line('Cache Storage: empty'); }
+    else { for(const k of keys){ await caches.delete(k); line('Cache Storage deleted: '+k,'ok'); } }
+  } catch(e){ line('Cache Storage: '+e.message,'err'); }
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    if(!regs.length){ line('Service Workers: none'); }
+    else { for(const r of regs){ await r.unregister(); line('Service Worker unregistered: '+(r.scope||'?'),'ok'); } }
+  } catch(e){ line('Service Workers: '+e.message,'err'); }
+  try { const n=localStorage.length; localStorage.clear(); line('localStorage: '+n+' keys removed'+(n?'':' (was empty)'), n?'ok':''); } catch(e){ line('localStorage: '+e.message,'err'); }
+  try { const n=sessionStorage.length; sessionStorage.clear(); line('sessionStorage: '+n+' keys removed'+(n?'':' (was empty)'), n?'ok':''); } catch(e){ line('sessionStorage: '+e.message,'err'); }
+  try {
+    const dbs = await indexedDB.databases();
+    if(!dbs.length){ line('IndexedDB: empty'); }
+    else { for(const db of dbs){ indexedDB.deleteDatabase(db.name); line('IndexedDB deleted: '+db.name,'ok'); } }
+  } catch(e){ line('IndexedDB: '+e.message,'err'); }
+  line('');
+  line('Done. Reloading…','ok');
+  btn.disabled = false;
+  setTimeout(()=>location.reload(true), 800);
+}
+
+(function(){
+  const wrap = document.getElementById('img-wrap');
+  const img  = document.getElementById('cal-img');
+  if(!wrap||!img) return;
+  wrap.addEventListener('mousemove', e=>{
+    const r=wrap.getBoundingClientRect();
+    img.style.transformOrigin=((e.clientX-r.left)/r.width*100).toFixed(1)+'% '+((e.clientY-r.top)/r.height*100).toFixed(1)+'%';
+  });
+  wrap.addEventListener('mouseenter', ()=>{ img.style.transform='scale(2.6)'; });
+  wrap.addEventListener('mouseleave', ()=>{ img.style.transform=''; img.style.transformOrigin='center'; });
+  wrap.addEventListener('click', ()=>window.open('/electrode-placement.png','_blank'));
+})();
+</script>
+</body>
+</html>
