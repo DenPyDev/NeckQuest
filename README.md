@@ -35,7 +35,7 @@ The project is local-first: no cloud, no account, no external backend. MIT-licen
 ## Try it without hardware
 
 * 🖥 **[Open the presentation](presentation.html)** — 16-slide story of the problem, device, and results.
-* 🎮 **[Open the interactive demo](demo.html)** — live recognition + Holter timeline running entirely in the browser (synthetic signal, no device or server needed).
+* 🎮 **[Open the interactive demo](index.html)** — live recognition + Holter timeline running entirely in the browser (synthetic signal, no device or server needed).
 
 Both pages are static HTML and work on GitHub Pages.
 
@@ -200,7 +200,7 @@ The live page shows:
 
 *Live recognition: the trapezius is contracted. The RMS envelope crosses the threshold and NeckQuest reports TENSE.*
 
-You can try the same logic in the browser-only **[interactive demo](demo.html)** under the *Live Classify* tab.
+You can try the same logic in the browser-only **[interactive demo](index.html)** under the *Live Classify* tab.
 
 ---
 
@@ -224,7 +224,7 @@ The clinically interesting signal is the *absence* of green rest gaps: long unbr
 
 *Holter playback: red regions are sustained tension; green regions are muscular rest. The threshold can be adjusted and the timeline recomputed.*
 
-Drag the threshold yourself in the **[interactive demo](demo.html)** under the *Holter Timeline* tab.
+Drag the threshold yourself in the **[interactive demo](index.html)** under the *Holter Timeline* tab.
 
 ---
 
@@ -292,10 +292,7 @@ NECKQUEST_IP=192.168.1.5 ./run.sh  # custom IP
 
 ## Static presentation and demo
 
-These files do not require the Python server:
-
-* [`presentation.html`](presentation.html) — 16-slide story
-* [`demo.html`](demo.html) — interactive browser demo
+* [`demo`](index.html) — interactive browser demo
 
 They are plain HTML/CSS/JavaScript and can be opened directly in a browser or hosted on GitHub Pages.
 
@@ -687,48 +684,6 @@ Other future directions:
 * collect real workday recordings across more users
 * improve coaching based on detected tension patterns
 * add session summaries after Holter downloads
-
----
-
-## Repository layout
-
-```text
-submission/
-├── README.md
-├── presentation.html
-├── demo.html
-├── assets/
-│   ├── images/          live-relaxed, live-tense, training-flow,
-│   │                    holter-recognized-data, electrode-placement,
-│   │                    device-prototype
-│   ├── css/
-│   └── js/
-└── NeckQuest/
-    ├── LICENSE
-    ├── requirements.txt
-    ├── scripts/
-    │   └── venv.sh      shared venv bootstrap
-    ├── firmware/
-    │   ├── flash.sh     build + flash helper
-    │   ├── neckquest_s3/
-    │   │   ├── neckquest_s3.ino
-    │   │   ├── config.h
-    │   │   ├── emg.h/.cpp
-    │   │   ├── holter.h/.cpp
-    │   │   ├── web_welcome.h
-    │   │   ├── partitions.csv
-    │   │   └── lib/ArduinoJson/
-    │   └── tests/
-    └── server/
-        ├── app.py
-        ├── ml.py
-        ├── emg.py
-        ├── run.sh
-        ├── web/
-        └── tests/
-```
-
-All shell scripts source `NeckQuest/scripts/venv.sh`, which activates one shared virtualenv (`venv-docker` inside Docker or `venv-host` on the host) and installs from `NeckQuest/requirements.txt`.
 
 ---
 
