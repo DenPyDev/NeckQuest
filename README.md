@@ -1,5 +1,9 @@
 # NeckQuest: PhysTech 2026 Hackathon Submission
 
+**[🎮 Interactive demo](https://denpydev.github.io/NeckQuest/)** · **[🎬 Presentation video](https://denpydev.github.io/NeckQuest/video.html)** · **[GitHub](https://github.com/DenPyDev/NeckQuest)**
+
+---
+
 > **A Holter monitor for neck tension.**
 > Wear one EMG patch on your left upper trapezius for a workday. Get a personal muscle-tension map. Then train the habit your data says you need, confirmed by the sensor, not a clock.
 
@@ -21,7 +25,7 @@ The project is local-first: no cloud, no account, no external backend. MIT-licen
 - [Holter / offline recording](#holter--offline-recording)
 - [Data privacy](#data-privacy)
 - [How to run the project](#how-to-run-the-project)
-- [Static presentation and demo](#static-presentation-and-demo)
+- [Video and demo](#video-and-demo)
 - **Technical reference:** [Architecture](#architecture) · [Hardware](#hardware) · [Electrode placement](#electrode-placement) · [Firmware reference](#firmware-reference) · [Server reference](#server-reference) · [ADC noise notes](#adc-noise-notes)
 - [Research basis](#research-basis)
 - [Honest scope](#honest-scope)
@@ -34,10 +38,10 @@ The project is local-first: no cloud, no account, no external backend. MIT-licen
 
 ## Try it without hardware
 
-* 🖥 **[Open the presentation](presentation.html)** — 16-slide story of the problem, device, and results.
+* 🎬 **[Watch the presentation video](video.html)** — walkthrough of the problem, device, and results.
 * 🎮 **[Open the interactive demo](index.html)** — live recognition + Holter timeline running entirely in the browser (synthetic signal, no device or server needed).
 
-Both pages are static HTML and work on GitHub Pages.
+Both pages are static and work on GitHub Pages.
 
 ---
 
@@ -290,19 +294,18 @@ NECKQUEST_IP=192.168.1.5 ./run.sh  # custom IP
 
 ---
 
-## Static presentation and demo
+## Video and demo
 
-* [`demo`](index.html) — interactive browser demo
+* [`video.html`](video.html) — presentation video player
+* [`index.html`](index.html) — interactive browser demo
 
-They are plain HTML/CSS/JavaScript and can be opened directly in a browser or hosted on GitHub Pages.
+Both are static pages; the demo synthesizes its signal in the browser with no backend required.
 
 The demo includes three tabs:
 
 * **Live Classify** — synthetic EMG signal + relaxed/tense recognition
 * **Holter Timeline** — synthetic workday tension playback with adjustable threshold
 * **How it works** — explanation of the EMG workflow
-
-Navigate the presentation with arrow keys, space, or swipe.
 
 ---
 

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeckQuest — Presentation Video</title>
+<meta name="description" content="NeckQuest hackathon presentation video. ESP32-S3 wearable EMG device for desk-worker neck tension.">
+<style>
+:root{
+  --bg:#141218;--sur-lo:#1C1B1F;--card:#211F26;
+  --on:#E6E1E5;--on-var:#CAC4D0;--outline:#49454F;
+  --pri:#79D7D4;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--on);font-family:system-ui,'Roboto',sans-serif}
+a{color:var(--pri);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.topbar{
+  display:flex;align-items:center;gap:16px;padding:10px 20px;
+  background:var(--sur-lo);border-bottom:1px solid var(--outline);flex-wrap:wrap;
+}
+.brand{font-weight:800;letter-spacing:.16em;color:var(--pri);font-size:.95rem}
+.tag{font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--on-var);
+  border:1px solid var(--outline);border-radius:4px;padding:2px 6px}
+.nav-links{margin-left:auto;display:flex;gap:20px;font-size:.78rem;color:var(--on-var)}
+
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px}
+h1{font-size:1.25rem;font-weight:600;margin-bottom:6px}
+.sub{font-size:.85rem;color:var(--on-var);margin-bottom:24px}
+
+.player{
+  background:#000;border-radius:10px;overflow:hidden;
+  box-shadow:0 4px 32px rgba(0,0,0,.6);
+}
+video{width:100%;display:block;max-height:80vh}
+
+.meta{margin-top:18px;font-size:.8rem;color:var(--on-var);line-height:1.7}
+.meta a{color:var(--pri)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="brand">NECKQUEST</span>
+  <span class="tag">video</span>
+  <div class="nav-links">
+    <a href="index.html">← Demo</a>
+    <a href="presentation.html">Slides</a>
+    <a href="README.md">README</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <h1>Presentation Video</h1>
+  <p class="sub">PhysTech 2026 hackathon — NeckQuest: a Holter monitor for neck tension</p>
+
+  <div class="player">
+    <video controls preload="metadata" poster="assets/images/live-relaxed.png">
+      <source src="neckquest_presentation.mp4" type="video/mp4">
+      Your browser does not support the video element.
+    </video>
+  </div>
+
+  <div class="meta">
+    <p>
+      NeckQuest is an open-source ESP32-S3 wearable that measures the electrical activity of the left upper trapezius
+      and classifies the muscle state as relaxed or tense in real time. The video covers the problem, the hardware, the
+      EMG pipeline, the personal SVM classifier, and the Holter recording workflow.
+    </p>
+    <p style="margin-top:10px">
+      <a href="index.html">Interactive demo</a> ·
+      <a href="presentation.html">Slide deck</a> ·
+      <a href="https://github.com/DenPyDev/NeckQuest">GitHub</a>
+    </p>
+  </div>
+</div>
+
+</body>
+</html>
